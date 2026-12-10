@@ -121,6 +121,7 @@ pnpm mcp:stdio        # 运行本地 stdio MCP 服务
 
 ## 延伸文档
 
+- [跨版本无损迁移契约（`.daydock.zip`）](docs/portability-contract.md)
 - [系统架构、数据模型与安全设计参考](docs/architecture.md)
 - [ADR 0001：MCP 协议、运行时打包与双数据库策略](docs/adr/0001-mcp-and-runtime.md)
 - [工程规范与 Agent 协作指南](AGENTS.md)

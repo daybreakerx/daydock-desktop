@@ -47,7 +47,7 @@ src/
 └── components/      # 共享 UI 设计系统与各业务工作台客户端组件
 scripts/             # CLI 工具：db:migrate、auth:hash、mcp-stdio、verify-runtime-bridge
 drizzle/             # Drizzle 生成的 PostgreSQL 16 SQL 迁移（PGlite 与云端 Postgres 唯一真源）
-docs/                # 架构参考文档（architecture.md）与架构决策记录（adr/）
+docs/                # 架构参考文档（architecture.md）、跨版本迁移契约（portability-contract.md）与架构决策记录（adr/）
 tests/               # Vitest 集成测试（phase0–phase4）与 Playwright E2E + WCAG 2.2 AA 无障碍测试（e2e/）
 ```
 
