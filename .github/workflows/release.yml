@@ -1,0 +1,202 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      note:
+        description: Optional dry-run build note (uploads workflow artifacts only; does not create a GitHub Release)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Version & Quality Gate
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    env:
+      CI: true
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate version metadata
+        id: meta
+        shell: bash
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "version=${PKG_VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            TAG_VERSION="${TAG#v}"
+            if [[ "${TAG_VERSION}" != "${PKG_VERSION}" ]]; then
+              echo "::error::Git tag (${TAG}) does not match package.json version (${PKG_VERSION}). Update package.json before tagging."
+              exit 1
+            fi
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            if [[ "${TAG_VERSION}" == *-* ]]; then
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "tag=v${PKG_VERSION}-dryrun" >> "$GITHUB_OUTPUT"
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Run integration tests
+        run: pnpm test
+
+  build:
+    name: Build (${{ matrix.label }})
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            artifact: dist-windows
+            cmd: pnpm exec electron-builder --win --x64 --publish never
+          - label: macOS arm64 + x64
+            os: macos-latest
+            artifact: dist-macos
+            cmd: pnpm exec electron-builder --mac --arm64 --x64 --publish never
+          - label: Linux x64
+            os: ubuntu-latest
+            artifact: dist-linux
+            cmd: pnpm exec electron-builder --linux --x64 --publish never
+    runs-on: ${{ matrix.os }}
+    env:
+      CI: true
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare Next.js standalone and Electron bundles
+        run: pnpm desktop:prepare
+
+      - name: Package desktop installers
+        run: ${{ matrix.cmd }}
+
+      - name: Collect release artifacts
+        shell: bash
+        run: |
+          mkdir -p release-upload
+          shopt -s nullglob
+          for f in release/*.exe release/*.dmg release/*.zip release/*.AppImage; do
+            cp "$f" release-upload/
+          done
+          ls -lh release-upload/
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release-upload/*
+          if-no-files-found: error
+
+  release:
+    name: Create Draft GitHub Release
+    needs: [validate, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+        shell: bash
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## 安装包说明
+
+          - **Windows (x64)**：`DayDock-*-win-x64-setup.exe`（NSIS 安装向导，支持自定义安装目录）
+          - **macOS (Apple Silicon / Intel)**：`DayDock-*-mac-arm64.dmg` / `DayDock-*-mac-x64.dmg`（另附 `.zip`）
+          - **Linux (x64)**：`DayDock-*-linux-x64.AppImage`（赋予执行权限 `chmod +x` 后直接运行）
+          - **完整性校验**：下载前请核对 `SHA256SUMS.txt`
+
+          > **首次打开提示（未签名开源构建）**
+          > 当前开源版本尚未配置商业代码签名证书：
+          > - Windows 若出现 SmartScreen 提示，可点击「更多信息 → 仍要运行」；
+          > - macOS 若提示“已损坏”或“无法验证开发者”，拖入 `/Applications` 后在终端运行：`xattr -cr /Applications/DayDock.app`。
+          > - 升级大版本前，建议先在「设置 → 迁移与导出中心」导出 `.daydock.zip` 备份。
+          EOF
+
+          EXTRA_FLAGS=()
+          if [[ "${IS_PRERELEASE}" == "true" ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              --draft \
+              --title "DayDock ${TAG}" \
+              --notes-file release-notes.md \
+              --generate-notes \
+              "${EXTRA_FLAGS[@]}"
+          fi

@@ -26,21 +26,36 @@ win:
         - x64
   icon: electron/assets/icon.ico
   signAndEditExecutable: false
+  artifactName: DayDock-${version}-win-${arch}-setup.${ext}
 
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   shortcutName: DayDock
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  uninstallDisplayName: DayDock
 
 mac:
   target:
-    - dmg
-    - zip
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
   category: public.app-category.productivity
   icon: electron/assets/icon.png
+  identity: null
+  artifactName: DayDock-${version}-mac-${arch}.${ext}
 
 linux:
   target:
-    - AppImage
+    - target: AppImage
+      arch:
+        - x64
   category: Office
   icon: electron/assets/icon.png
+  artifactName: DayDock-${version}-linux-${arch}.${ext}

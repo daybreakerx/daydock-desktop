@@ -103,7 +103,7 @@ pnpm desktop:dev
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `pnpm desktop:icons` | 从 `electron/assets/icon.svg` 重新生成 256×256 PNG 与多尺寸 PNG-in-ICO |
+| `pnpm desktop:icons` | 从 `electron/assets/icon.svg` 重新生成 512×512 PNG 与多尺寸 PNG-in-ICO |
 | `pnpm build` | 生成 Next.js standalone 产物 |
 | `pnpm desktop:prepare` | 执行 `next build`，编译 Electron / MCP，并补齐 standalone、PGlite WASM 与本地外部运行时包 |
 | `pnpm desktop:start` | 先准备产物，再在本机以生产模式直接启动 Electron |
@@ -130,13 +130,33 @@ pnpm desktop:pack
 
 Windows 配置显式关闭了 `signAndEditExecutable`，便于在没有代码签名工具链的环境中完成本地打包；因此生成的安装包未签名，首次运行时可能出现系统安全提示。
 
+### 版本号体系与 GitHub Release 发布
+
+本仓库遵循 **SemVer 2.0**（以 `package.json` 的 `version` 为唯一真源）：
+
+- `0.x.y`：公开演进期（当前起点 `0.1.0`），`y` 为缺陷修复与细节优化，`x` 为新功能里程碑，`-beta.N` / `-rc.N` 为预发布版本；
+- `1.0.0`：跨平台体验与 `.daydock.zip` 契约完全稳定后的正式版。
+
+GitHub Actions 拆分为两条工作流：
+
+- **日常 CI**（`.github/workflows/ci.yml`）：每次 `push main` 或 PR 仅运行 `typecheck`、`lint`、`test` 与 `build`，**不会**自动打 Release；
+- **桌面发版**（`.github/workflows/release.yml`）：
+  - 手动触发（`workflow_dispatch`）：并行构建 Windows / macOS（`arm64` + `x64`）/ Linux 安装包并上传为 Workflow Artifact 供验包，**不创建 Release**；
+  - 标签触发（推送 `v*.*.*`）：校验 tag 与 `package.json` 版本号严格一致并跑通测试门禁，三平台构建完成后自动生成 `SHA256SUMS.txt` 并写入 **Draft Release**，确认无误后手动发布：
+
+```bash
+# 示例：发布 v0.1.0
+git tag v0.1.0
+git push origin main --tags
+```
+
 ---
 
 ## 数据、日志与迁移
 
 ### 数据目录
 
-- **打包运行**：默认使用 Electron `app.getPath('userData')`。
+- **打包运行**：默认使用操作系统标准本地数据目录（Windows `%LOCALAPPDATA%\DayDock`、macOS `~/Library/Application Support/DayDock`、Linux `~/.local/share/daydock`），与命令行模式保持一致。
 - **桌面开发**：默认使用仓库下 `data/`。
 - 可通过环境变量 `DAYDOCK_DATA_DIR` 显式指定固定路径。
 - 设置页的「本地 MCP 接入」展示当前数据目录；在 Electron 中可直接点击 **打开目录**。
