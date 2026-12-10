@@ -7,9 +7,12 @@
 ## 1. 开源与隐私红线（零容忍）
 
 1. **公开仓库清洁红线**：严禁将真实个人信息、真实域名、账号 ID、数据库连接串、API Key、令牌或本机私有文件路径提交到任何受 Git 跟踪的文件中。
-2. **私有运维资料隔离**：个人备份、密钥与本机专属记录必须放在 `.local/`（已加入 `.gitignore`）或环境变量中。
-3. **仅使用合成测试数据**：所有测试夹具、种子数据与示例必须使用合成占位符（如 `Acme Corp`、`owner@example.com`、`https://example.test` 等）。
-4. **桌面产物不入库**：`dist-electron/`、`release/` 与 `.next/` 是构建产物，严禁手工编辑或提交。
+2. **私有运维资料隔离**：个人备份、密钥与本机专属记录必须放在 `.local/`（已加入 `.gitignore`）或仓库外目录 / 环境变量中。
+3. **双层隐私防线（零反泄密）**：
+   - 公开仓内置 `.githooks/pre-commit`（扫描暂存区）与 `.githooks/pre-push`（扫描待推送全量提交、提交说明与作者邮箱），统一调用 `scripts/privacy-guard.mjs`，并同步在 CI 中运行 `pnpm privacy:check`。
+   - **严禁把个人真实敏感词、私有域名或具体本机路径写进 `scripts/privacy-guard.mjs` 或 `.gitignore`**：公开脚本只保留通用结构规则；个人敏感词表统一放在仓库外 `~/.config/daydock/privacy-denylist.json`（或通过 `DAYDOCK_PRIVACY_RULES` 环境变量 / `.local/privacy-denylist.json` 注入）；本机临时忽略路径写入 `.git/info/exclude` 而非公开 `.gitignore`。
+4. **仅使用合成测试数据**：所有测试夹具、种子数据与示例必须使用合成占位符（如 `Acme Corp`、`owner@example.com`、`https://example.test` 等）。
+5. **桌面产物不入库**：`dist-electron/`、`release/` 与 `.next/` 是构建产物，严禁手工编辑或提交。
 
 ---
 
@@ -35,9 +38,14 @@ scripts/
 ├── dev-electron.mjs         # next dev + Electron 本地联调
 ├── electron-after-pack.cjs  # afterPack 实体化复制 standalone（零 symlink/Junction）
 ├── generate-icons.mjs       # 零重依赖 512×512 PNG / 多尺寸 ICO 生成
+├── install-git-hooks.mjs    # 启用仓库 .githooks/ 隐私防线（pnpm install 自动执行）
 ├── mcp-stdio.ts             # 源码态 stdio MCP 入口
 ├── migrate.ts               # 迁移 CLI
+├── privacy-guard.mjs        # 零依赖通用密钥与隐私扫描器（支持外部私有规则文件）
 └── verify-runtime-bridge.ts # PGlite 锁与桥接验证
+.githooks/
+├── pre-commit               # 提交前扫描 staged 改动与禁止入库路径
+└── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
 .github/workflows/
 ├── ci.yml                   # main/PR 日常质量门禁（不打 Release）
 └── release.yml              # v*.*.* tag / 手动触发三平台构建与 Draft Release
@@ -143,6 +151,8 @@ pnpm desktop:dist     # 生成平台安装包
 pnpm desktop:icons    # 重新生成 PNG / ICO 图标
 pnpm typecheck        # TypeScript 严格类型检查（electron/**/*.ts 已纳入）
 pnpm lint             # ESLint 检查
+pnpm privacy:check    # 全量扫描受 Git 跟踪文件的密钥与隐私泄露
+pnpm hooks:install    # 手动启用 .githooks/（pre-commit 与 pre-push）
 pnpm test             # Vitest 集成测试
 pnpm test:e2e         # Playwright E2E 与 WCAG 2.2 AA 检查
 pnpm verify:bridge    # PGlite 所有权锁与 stdio MCP 并发桥接验证
@@ -179,7 +189,7 @@ pnpm desktop:pack
   - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`audit`、`storage/{keys,assets}.ts`、`mcp/{registry,idempotency}.ts`）、`src/lib/*` 及通用工作台页面/组件；含环境差异的共享文件（如 `mcp/resources.ts`、`api/assets/[id]/stream`）同步核心逻辑时保留桌面端本地适配
 - **严禁跨仓同步的内容**：
   - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、OAuth 2.1、Remote HTTP MCP、计费配额、RLS 或生产域名引入本公开仓；
-  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,mcp-stdio,verify-runtime-bridge}.*`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/release.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
+  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`.githooks/`、`.gitattributes`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,install-git-hooks,mcp-stdio,privacy-guard,verify-runtime-bridge}.*`、`tests/privacy-guard.test.ts`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/release.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
