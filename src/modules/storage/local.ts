@@ -10,6 +10,10 @@ import type { PresignPutResult, StorageAdapter, StorageHeadResult, StorageRangeR
 
 const EPHEMERAL_LOCAL_SECRET = randomBytes(32).toString('hex')
 
+export function getLocalPresignSecret(): string {
+  return readAppEnv().AUTH_SECRET?.trim() || EPHEMERAL_LOCAL_SECRET
+}
+
 export class LocalStorageAdapter implements StorageAdapter {
   readonly driver = 'local' as const
   private readonly rootDir: string
@@ -108,7 +112,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     const ttl = Math.min(options.expiresInSeconds ?? 300, 300)
     const exp = Math.floor(Date.now() / 1000) + ttl
     const payload = `${safeKey}:${options.contentLength}:${options.contentType}:${exp}`
-    const sig = signHmacSha256(env.AUTH_SECRET?.trim() || EPHEMERAL_LOCAL_SECRET, payload)
+    const sig = signHmacSha256(getLocalPresignSecret(), payload)
     const origin = new URL(env.APP_URL).origin
     const url = `${origin}/api/assets/local-upload?key=${encodeURIComponent(safeKey)}&len=${options.contentLength}&ct=${encodeURIComponent(options.contentType)}&exp=${exp}&sig=${encodeURIComponent(sig)}`
     return {

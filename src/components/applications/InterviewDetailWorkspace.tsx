@@ -1,0 +1,324 @@
+'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
+import { ArrowLeft, Mic, Save, Upload } from 'lucide-react'
+
+interface InterviewRecordingItem {
+  id: string
+  assetId: string
+  title: string
+  durationSec: number | null
+  transcriptRevision: number
+  transcriptMd?: string
+  aiSummaryMd?: string
+  version?: number
+}
+
+interface InterviewDetailProps {
+  applicationId: string
+  initialDetail: {
+    interview: {
+      id: string
+      roundNumber: number
+      roundName: string
+      scheduledAt: string | null
+      format: string | null
+      interviewerInfo: string | null
+      notesMd: string
+      reflectionMd: string
+      rating: number | null
+      outcome: string | null
+      version: number
+    }
+    recordings: InterviewRecordingItem[]
+  }
+}
+
+export function InterviewDetailWorkspace({
+  applicationId,
+  initialDetail,
+}: InterviewDetailProps) {
+  const [interview, setInterview] = useState(initialDetail.interview)
+  const [recordings, setRecordings] = useState(initialDetail.recordings)
+  const [saving, setSaving] = useState(false)
+  const [saveMsg, setSaveMsg] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    setSaveMsg(null)
+    try {
+      const res = await fetch(`/api/applications/${applicationId}/interviews/${interview.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedVersion: interview.version,
+          roundName: interview.roundName,
+          format: interview.format || null,
+          interviewerInfo: interview.interviewerInfo || null,
+          notesMd: interview.notesMd,
+          reflectionMd: interview.reflectionMd,
+          rating: interview.rating,
+          outcome: interview.outcome || null,
+        }),
+      })
+      const updated = (await res.json()) as typeof interview & { error?: { message?: string } }
+      if (!res.ok || !updated.id) {
+        setSaveMsg(updated.error?.message ?? '保存失败')
+      } else {
+        setInterview(updated)
+        setSaveMsg('面试记录已保存')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleUploadRecording(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const mimeType = file.type || 'audio/mpeg'
+      const presignRes = await fetch('/api/assets/presign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'recording',
+          originalName: file.name,
+          mimeType,
+          byteSize: file.size,
+        }),
+      })
+      const presignData = (await presignRes.json()) as {
+        assetId?: string
+        upload?: { url: string; headers: Record<string, string> }
+        error?: { message?: string }
+      }
+      if (!presignRes.ok || !presignData.assetId || !presignData.upload) {
+        throw new Error(presignData.error?.message ?? '获取上传凭证失败')
+      }
+
+      const putRes = await fetch(presignData.upload.url, {
+        method: 'PUT',
+        headers: { 'Content-Type': mimeType },
+        body: file,
+      })
+      if (!putRes.ok) {
+        throw new Error(`上传音频失败 (HTTP ${putRes.status})`)
+      }
+
+      const completeRes = await fetch(`/api/assets/${presignData.assetId}/complete`, {
+        method: 'POST',
+      })
+      const completeData = (await completeRes.json()) as { error?: { message?: string } }
+      if (!completeRes.ok) {
+        throw new Error(completeData.error?.message ?? '音频验真失败，请确认文件为真实音频格式')
+      }
+
+      const createRecRes = await fetch('/api/recordings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          assetId: presignData.assetId,
+          interviewId: interview.id,
+          title: file.name.replace(/\.[^.]+$/, ''),
+        }),
+      })
+      const recData = (await createRecRes.json()) as {
+        recording?: InterviewRecordingItem
+        error?: { message?: string }
+      }
+      if (!createRecRes.ok || !recData.recording) {
+        throw new Error(recData.error?.message ?? '关联录音记录失败')
+      }
+
+      setRecordings((prev) => [recData.recording!, ...prev])
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : '上传失败')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <Link
+          href={`/applications/${applicationId}`}
+          className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> 返回投递详情
+        </Link>
+        <span className="text-xs text-[var(--text-muted)]">
+          第 {interview.roundNumber} 轮 · v{interview.version}
+        </span>
+      </div>
+
+      {/* Audio Recordings Card */}
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Mic className="h-4 w-4 text-[var(--accent)]" />
+            <h2 className="text-base font-semibold">本轮面试原始录音（{recordings.length}）</h2>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploading ? '上传验真中…' : '上传本轮录音'}</span>
+            <input
+              type="file"
+              accept="audio/*"
+              disabled={uploading}
+              onChange={handleUploadRecording}
+              className="hidden"
+            />
+          </label>
+        </div>
+
+        {uploadError && (
+          <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-[var(--danger)]">
+            {uploadError}
+          </p>
+        )}
+
+        <div className="mt-4 space-y-3">
+          {recordings.length === 0 ? (
+            <p className="py-4 text-xs text-[var(--text-muted)]">
+              暂无关联录音。上传支持 MP3 / M4A / WAV / OGG / WebM / FLAC，自动校验魔数并支持拖动进度条回放。
+            </p>
+          ) : (
+            recordings.map((rec) => (
+              <div
+                key={rec.id}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">{rec.title}</p>
+                  <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                    逐字稿修订 r{rec.transcriptRevision}
+                  </span>
+                </div>
+                <audio
+                  controls
+                  preload="metadata"
+                  src={`/api/assets/${rec.assetId}/stream`}
+                  className="mt-3 w-full"
+                />
+                {rec.transcriptMd && (
+                  <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <p className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">逐字稿</p>
+                    <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {rec.transcriptMd}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* Notes & Reflection Form */}
+      <form
+        onSubmit={handleSave}
+        className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+      >
+        <h2 className="text-base font-semibold">面试记录与复盘</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">轮次名称</label>
+            <input
+              type="text"
+              required
+              value={interview.roundName}
+              onChange={(e) => setInterview({ ...interview, roundName: e.target.value })}
+              className="mt-1.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">面试形式</label>
+            <input
+              type="text"
+              value={interview.format ?? ''}
+              onChange={(e) => setInterview({ ...interview, format: e.target.value })}
+              placeholder="视频 / 电话 / 现场"
+              className="mt-1.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">结果 / 自评 (1-5)</label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                type="text"
+                value={interview.outcome ?? ''}
+                onChange={(e) => setInterview({ ...interview, outcome: e.target.value })}
+                placeholder="通过 / 待定"
+                className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+              />
+              <select
+                aria-label="自评分数"
+                value={interview.rating ?? ''}
+                onChange={(e) =>
+                  setInterview({
+                    ...interview,
+                    rating: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+                className="w-20 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-2 text-sm outline-none focus:border-[var(--accent)]"
+              >
+                <option value="">评分</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} 分
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            面经与问答要点（Markdown）
+          </label>
+          <textarea
+            rows={8}
+            value={interview.notesMd}
+            onChange={(e) => setInterview({ ...interview, notesMd: e.target.value })}
+            placeholder="记录面试官提问、手撕代码题与关键追问…"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            个人复盘与改进点
+          </label>
+          <textarea
+            rows={4}
+            value={interview.reflectionMd}
+            onChange={(e) => setInterview({ ...interview, reflectionMd: e.target.value })}
+            placeholder="哪些点答得很好，哪些薄弱环节需要补充到下一轮备考资料…"
+            className="mt-1.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-[var(--text-secondary)]">{saveMsg ?? ''}</span>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" /> {saving ? '保存中…' : '保存面试复盘'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
