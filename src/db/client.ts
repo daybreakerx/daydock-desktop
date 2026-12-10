@@ -1,10 +1,9 @@
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle as drizzlePglite, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
-import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
 import { getLocalDataPaths, type LocalDataPaths } from '@/config/data-dir'
 import { readAppEnv } from '@/config/env'
 import { generateRandomToken } from '@/lib/crypto'
@@ -21,7 +20,7 @@ import * as schema from './schema'
 export type AppDb = PgliteDatabase<typeof schema>
 
 interface ManagedDbState {
-  driver: 'pglite' | 'postgres'
+  driver: 'pglite'
   db: AppDb
   close: () => Promise<void>
   bridge?: RuntimeBridgeInfo
@@ -35,31 +34,23 @@ declare global {
 }
 
 export function getMigrationsFolder(): string {
+  const configuredDir = process.env.DAYDOCK_MIGRATIONS_DIR?.trim()
+  if (configuredDir) {
+    return path.resolve(configuredDir)
+  }
+
+  const candidates = [
+    typeof __dirname === 'string' ? path.resolve(__dirname, 'drizzle') : null,
+    path.resolve(process.cwd(), 'drizzle'),
+  ]
+
+  for (const candidate of candidates) {
+    if (candidate && existsSync(path.join(candidate, 'meta', '_journal.json'))) {
+      return candidate
+    }
+  }
+
   return path.resolve(process.cwd(), 'drizzle')
-}
-
-async function initPostgresState(): Promise<ManagedDbState> {
-  const env = readAppEnv()
-  if (!env.DATABASE_URL) {
-    throw new Error('DATABASE_URL is required when DB_DRIVER=postgres')
-  }
-
-  // Neon pooled connections require prepare: false
-  const client = postgres(env.DATABASE_URL, {
-    prepare: false,
-    max: 10,
-    idle_timeout: 20,
-    connect_timeout: 15,
-  })
-  const db = drizzlePostgres(client, { schema }) as unknown as AppDb
-
-  return {
-    driver: 'postgres',
-    db,
-    async close() {
-      await client.end({ timeout: 5 })
-    },
-  }
 }
 
 export async function createStandalonePgliteConnection(options: {
@@ -181,10 +172,7 @@ export async function getManagedDbState(): Promise<ManagedDbState> {
     const env = readAppEnv()
 
     globalThis.__daydockDbPromise = (async () => {
-      if (env.DB_DRIVER === 'postgres') {
-        return initPostgresState()
-      }
-      const shouldPublishBridge = env.RUNTIME_MODE === 'local' && env.NODE_ENV !== 'test'
+      const shouldPublishBridge = env.NODE_ENV !== 'test'
       return createStandalonePgliteConnection({
         role: env.NODE_ENV === 'test' ? 'test' : 'web',
         publishBridgePort: shouldPublishBridge ? resolveWebListenPort() : undefined,

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Zip, ZipDeflate, ZipPassThrough } from 'fflate'
 import {
   AlertTriangle,
   Archive,
@@ -68,9 +67,6 @@ interface SystemExportPlan {
     downloadUrl: string
   }>
   estimatedTotalBytes: number
-  thresholdBytes: number
-  storageDriver: 'local' | 'r2'
-  recommendClientStreaming: boolean
 }
 
 interface ReadableArchivePlan {
@@ -89,21 +85,6 @@ interface ReadableArchivePlan {
     byteSize: number
     downloadUrl: string
   }>
-  storageDriver: 'local' | 'r2'
-  recommendClientStreaming: boolean
-}
-
-interface FileSystemWritableLike {
-  write(data: Uint8Array): Promise<void>
-  close(): Promise<void>
-  abort?: () => Promise<void>
-}
-
-interface WindowWithSavePicker extends Window {
-  showSaveFilePicker?: (options?: {
-    suggestedName?: string
-    types?: Array<{ description?: string; accept: Record<string, string[]> }>
-  }) => Promise<{ createWritable: () => Promise<FileSystemWritableLike> }>
 }
 
 function formatBytes(bytes: number): string {
@@ -123,137 +104,13 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: '已取消',
 }
 
-async function streamZipToBrowser(options: {
-  suggestedName: string
-  textFiles: Array<{ path: string; text: string }>
-  binaryFiles: Array<{ path: string; downloadUrl: string; byteSize: number }>
-  onProgress: (msg: string) => void
-}): Promise<'saved_disk' | 'blob_download'> {
-  const picker = (window as WindowWithSavePicker).showSaveFilePicker
-  let writable: FileSystemWritableLike | null = null
-  const fallbackChunks: BlobPart[] = []
-
-  if (typeof picker === 'function') {
-    const handle = await picker({
-      suggestedName: options.suggestedName,
-      types: [{ description: 'ZIP Archive', accept: { 'application/zip': ['.zip'] } }],
-    })
-    writable = await handle.createWritable()
-  }
-
-  let writeChain: Promise<void> = Promise.resolve()
-  let streamError: unknown = null
-  const encoder = new TextEncoder()
-
-  try {
-    const zip = new Zip((err, chunk, final) => {
-      if (err) {
-        streamError = err
-        return
-      }
-      if (writable) {
-        const copy = new Uint8Array(chunk)
-        writeChain = writeChain
-          .then(() => writable!.write(copy))
-          .catch((e) => {
-            streamError = e
-          })
-        if (final) {
-          writeChain = writeChain
-            .then(() => writable!.close())
-            .catch((e) => {
-              streamError = e
-            })
-        }
-      } else {
-        fallbackChunks.push(new Uint8Array(chunk))
-      }
-    })
-
-    for (const tf of options.textFiles) {
-      if (streamError) throw streamError
-      const entry = new ZipDeflate(tf.path, { level: 6 })
-      zip.add(entry)
-      entry.push(encoder.encode(tf.text), true)
-      await writeChain
-    }
-
-    for (let i = 0; i < options.binaryFiles.length; i += 1) {
-      if (streamError) throw streamError
-      const bf = options.binaryFiles[i]!
-      options.onProgress(
-        `正在直拉媒体文件 (${i + 1}/${options.binaryFiles.length})：${bf.path}`,
-      )
-      const res = await fetch(bf.downloadUrl)
-      if (!res.ok) {
-        throw new Error(`下载资源失败 (${res.status}): ${bf.path}`)
-      }
-      const pass = new ZipPassThrough(bf.path)
-      zip.add(pass)
-      if (res.body) {
-        const reader = res.body.getReader()
-        while (true) {
-          if (streamError) {
-            await reader.cancel().catch(() => {})
-            throw streamError
-          }
-          const { done, value } = await reader.read()
-          if (done) break
-          if (value) {
-            pass.push(value, false)
-            // Backpressure: wait for disk write before pulling next network chunk
-            await writeChain
-          }
-        }
-        pass.push(new Uint8Array(0), true)
-        await writeChain
-      } else {
-        const arr = new Uint8Array(await res.arrayBuffer())
-        pass.push(arr, true)
-        await writeChain
-      }
-    }
-
-    zip.end()
-    await writeChain
-    if (streamError) throw streamError
-
-    if (writable) {
-      return 'saved_disk'
-    }
-
-    const blob = new Blob(fallbackChunks, { type: 'application/zip' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = options.suggestedName
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 5_000)
-    return 'blob_download'
-  } catch (err) {
-    if (writable) {
-      if (typeof writable.abort === 'function') {
-        await writable.abort().catch(() => {})
-      } else {
-        await writable.close().catch(() => {})
-      }
-    }
-    throw err
-  }
-}
-
 export function PortabilitySettingsPanel(props: {
-  storageDriver: 'local' | 'r2'
-  exportThresholdMb: number
   initialSessions: ImportSessionItem[]
 }) {
   // --- System Export State ---
   const [exportBusy, setExportBusy] = useState(false)
   const [exportMessage, setExportMessage] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
-  const [showLargeFallbackHint, setShowLargeFallbackHint] = useState(false)
 
   // --- Readable Archive State ---
   const [includeRecordings, setIncludeRecordings] = useState(false)
@@ -276,15 +133,10 @@ export function PortabilitySettingsPanel(props: {
   const [replaceAckChecked, setReplaceAckChecked] = useState(false)
   const [replaceConfirmPhrase, setReplaceConfirmPhrase] = useState('')
 
-  const supportsFilePicker =
-    typeof window !== 'undefined' &&
-    typeof (window as WindowWithSavePicker).showSaveFilePicker === 'function'
-
   async function handleSystemExport(metadataOnly = false) {
     setExportBusy(true)
     setExportError(null)
     setExportMessage('正在生成一致性数据快照清单…')
-    setShowLargeFallbackHint(false)
 
     try {
       const planRes = await fetch(
@@ -300,60 +152,19 @@ export function PortabilitySettingsPanel(props: {
         ? `DayDock-Backup-${dateTag}.metadata-only.daydock.zip`
         : `DayDock-Backup-${dateTag}.daydock.zip`
 
-      if (!plan.recommendClientStreaming) {
-        setExportMessage('正在下载迁移包…')
-        const a = document.createElement('a')
-        a.href = `/api/export/system${metadataOnly ? '?metadataOnly=1' : ''}`
-        a.download = suggestedName
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setExportMessage(
-          `已触发下载 ${suggestedName}（约 ${formatBytes(plan.estimatedTotalBytes)}）。`,
-        )
-        return
-      }
-
-      // Large cloud export: Chromium streams to disk via showSaveFilePicker;
-      // non-Chromium degrades gracefully for > 180 MB archives.
-      if (!supportsFilePicker && plan.estimatedTotalBytes > 180 * 1024 * 1024) {
-        setShowLargeFallbackHint(true)
-        setExportMessage(null)
-        return
-      }
-
+      setExportMessage('正在下载迁移包…')
+      const a = document.createElement('a')
+      a.href = `/api/export/system${metadataOnly ? '?metadataOnly=1' : ''}`
+      a.download = suggestedName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
       setExportMessage(
-        supportsFilePicker
-          ? `检测到云端大体积归档（${formatBytes(plan.estimatedTotalBytes)}），请选择本地保存路径开始流式直拉…`
-          : `正在浏览器内打包下载（${formatBytes(plan.estimatedTotalBytes)}）…`,
-      )
-
-      const mode = await streamZipToBrowser({
-        suggestedName,
-        textFiles: [
-          { path: 'manifest.json', text: JSON.stringify(plan.manifest, null, 2) },
-          { path: 'data.json', text: JSON.stringify(plan.data) },
-        ],
-        binaryFiles: plan.assetDownloads.map((a) => ({
-          path: a.archivePath,
-          downloadUrl: a.downloadUrl,
-          byteSize: a.byteSize,
-        })),
-        onProgress: (msg) => setExportMessage(msg),
-      })
-
-      setExportMessage(
-        mode === 'saved_disk'
-          ? `已完成流式写入磁盘：${suggestedName}`
-          : `已完成打包并触发下载：${suggestedName}`,
+        `已触发下载 ${suggestedName}（约 ${formatBytes(plan.estimatedTotalBytes)}）。`,
       )
     } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
-        setExportMessage('已取消保存。')
-      } else {
-        setExportError((err as Error)?.message ?? '导出失败')
-        setExportMessage(null)
-      }
+      setExportError((err as Error)?.message ?? '导出失败')
+      setExportMessage(null)
     } finally {
       setExportBusy(false)
     }
@@ -377,53 +188,18 @@ export function PortabilitySettingsPanel(props: {
       }
       const plan = (await planRes.json()) as ReadableArchivePlan
 
-      if (!plan.recommendClientStreaming) {
-        const a = document.createElement('a')
-        a.href = `/api/export/readable?${params.toString()}`
-        a.download = plan.filename
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setReadableMessage(
-          `已触发下载 ${plan.filename}（${plan.summary.textFileCount} 份文档，${plan.summary.binaryFileCount} 份附件，约 ${formatBytes(plan.summary.estimatedTotalBytes)}）。`,
-        )
-        return
-      }
-
-      if (!supportsFilePicker && plan.summary.estimatedTotalBytes > 180 * 1024 * 1024) {
-        setReadableError(
-          '当前归档（含原始录音）超过 180 MB 且当前浏览器不支持磁盘流式写入。请换用 Chrome / Edge，或先取消勾选「包含原始面试录音文件」导出全部文本与简历归档。',
-        )
-        setReadableMessage(null)
-        return
-      }
-
+      const a = document.createElement('a')
+      a.href = `/api/export/readable?${params.toString()}`
+      a.download = plan.filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
       setReadableMessage(
-        `检测到云端较大归档（${formatBytes(plan.summary.estimatedTotalBytes)}），正在直拉生成 ${plan.filename}…`,
-      )
-      const mode = await streamZipToBrowser({
-        suggestedName: plan.filename,
-        textFiles: plan.textEntries.map((t) => ({ path: t.archivePath, text: t.content })),
-        binaryFiles: plan.binaryDownloads.map((b) => ({
-          path: b.archivePath,
-          downloadUrl: b.downloadUrl,
-          byteSize: b.byteSize,
-        })),
-        onProgress: (msg) => setReadableMessage(msg),
-      })
-
-      setReadableMessage(
-        mode === 'saved_disk'
-          ? `已完成流式写入磁盘：${plan.filename}`
-          : `已完成打包并触发下载：${plan.filename}`,
+        `已触发下载 ${plan.filename}（${plan.summary.textFileCount} 份文档，${plan.summary.binaryFileCount} 份附件，约 ${formatBytes(plan.summary.estimatedTotalBytes)}）。`,
       )
     } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
-        setReadableMessage('已取消保存。')
-      } else {
-        setReadableError((err as Error)?.message ?? '归档导出失败')
-        setReadableMessage(null)
-      }
+      setReadableError((err as Error)?.message ?? '归档导出失败')
+      setReadableMessage(null)
     } finally {
       setReadableBusy(false)
     }
@@ -628,7 +404,7 @@ export function PortabilitySettingsPanel(props: {
                   <h2 className="text-sm font-semibold">系统无损迁移包（.daydock.zip）</h2>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  用于本地开源模式与云端个人模式之间的完整无损迁入/迁出。自动完成账户 Owner ID 重映射与全部 19 张业务表及媒体文件校验，严格排除登录会话、PAT 密钥与 OAuth 令牌。
+                  用于 DayDock 本地桌面版之间的完整无损迁入/迁出。自动完成账户 Owner ID 重映射与全部 19 张业务表及媒体文件校验，严格排除敏感凭据、系统运维与导入会话记录。
                 </p>
               </div>
               <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
@@ -641,12 +417,6 @@ export function PortabilitySettingsPanel(props: {
               <h3 className="text-xs font-semibold">导出完整迁移包</h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 导出元数据在单个 <code className="font-mono">REPEATABLE READ</code> 只读事务内抓取；二进制录音与 PDF 以无压缩 <code className="font-mono">STORE</code> 存储。
-                {props.storageDriver === 'r2' && (
-                  <span>
-                    {' '}
-                    云端大包（&gt; {props.exportThresholdMb} MB 或触发 Serverless 响应上限）将自动切换浏览器直拉 R2 流式写盘。
-                  </span>
-                )}
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -678,14 +448,6 @@ export function PortabilitySettingsPanel(props: {
               )}
               {exportError && (
                 <p className="mt-2.5 text-xs text-[var(--danger)]">{exportError}</p>
-              )}
-              {showLargeFallbackHint && (
-                <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--text-primary)]">
-                  <p className="font-medium">当前浏览器不支持 File System Access API 流式写盘</p>
-                  <p className="mt-1 text-[var(--text-secondary)]">
-                    当前归档超过 180 MB，建议换用 Chrome / Edge 进行零内存占用流式写盘，或先点击上方「仅导出文稿元数据」快速备份全部结构化记录。
-                  </p>
-                </div>
               )}
             </div>
 
@@ -868,7 +630,7 @@ export function PortabilitySettingsPanel(props: {
                             className="mt-0.5"
                           />
                           <span>
-                            我已确认当前工作区所有投递、简历、面试记录与题库将被此备份完全替换（登录会话与 MCP 密钥不受影响）。
+                            我已确认当前工作区所有投递、简历、面试记录与题库将被此备份完全替换（系统运维与导入会话记录不受影响）。
                           </span>
                         </label>
                         <input
@@ -1018,7 +780,7 @@ export function PortabilitySettingsPanel(props: {
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <h2 className="text-sm font-semibold">近期导入会话记录</h2>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          支持断点重试失败会话或手动清理未完成的暂存归档（云端 R2 暂存区 24 小时后也会自动回收）。
+          支持断点重试失败会话或手动清理未完成的暂存归档。
         </p>
 
         <div className="mt-3 divide-y divide-[var(--border-subtle)]">

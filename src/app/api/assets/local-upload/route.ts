@@ -1,7 +1,6 @@
-import { readAppEnv } from '@/config/env'
 import { verifyHmacSha256 } from '@/lib/crypto'
 import { AppError, toErrorResponse } from '@/lib/errors'
-import { assertSameOriginRequest, jsonNoStore } from '@/lib/http'
+import { assertSameOriginRequest } from '@/lib/http'
 import { assertValidStorageKey, getStorageAdapter } from '@/modules/storage'
 import { getLocalPresignSecret } from '@/modules/storage/local'
 
@@ -10,10 +9,6 @@ export const dynamic = 'force-dynamic'
 export async function PUT(request: Request): Promise<Response> {
   try {
     assertSameOriginRequest(request)
-    const env = readAppEnv()
-    if (env.STORAGE_DRIVER !== 'local') {
-      return jsonNoStore({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-    }
 
     const url = new URL(request.url)
     const key = url.searchParams.get('key') ?? ''

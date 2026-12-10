@@ -19,10 +19,10 @@ export function normalizeExtension(ext: string): string {
 }
 
 /**
- * Literal lifecycle prefixes for Cloudflare R2 compatibility (no wildcard rules):
- * - assets/users/...      : Permanent assets (no lifecycle expiration)
- * - staging/users/...     : Upload staging (R2 lifecycle: 1-day expiration)
- * - tmp-imports/users/... : .daydock.zip import staging (R2 lifecycle: 1-day expiration)
+ * Literal lifecycle prefixes for the local filesystem storage adapter:
+ * - assets/users/...      : Permanent assets (never expired)
+ * - staging/users/...     : Upload staging (cleaned up after abandoned uploads)
+ * - tmp-imports/users/... : .daydock.zip import staging (temporary, cleaned after import)
  */
 export function buildPermanentAssetKey(
   userId: string,

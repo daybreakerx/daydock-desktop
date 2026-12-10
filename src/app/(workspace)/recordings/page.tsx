@@ -1,20 +1,15 @@
-import { cookies } from 'next/headers'
 import { and, desc, eq } from 'drizzle-orm'
 import { RecordingsWorkspace } from '@/components/recordings/RecordingsWorkspace'
 import { getDb } from '@/db/client'
 import { applications, companies, interviews } from '@/db/schema'
-import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { resolveLocalOwnerActor } from '@/modules/auth/service'
 import { listRecordings } from '@/modules/recordings/service'
 
 export const dynamic = 'force-dynamic'
 
 export default async function RecordingsPage() {
   const db = await getDb()
-  const cookieStore = await cookies()
-  const actor = await resolveWebActorFromSessionToken(
-    db,
-    cookieStore.get(SESSION_COOKIE_NAME)?.value,
-  )
+  const actor = await resolveLocalOwnerActor(db)
   if (!actor) return null
 
   const [recordingsPage, interviewRows] = await Promise.all([

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
   BookOpen,
@@ -20,9 +20,7 @@ import {
 
 interface AppShellProps {
   children: React.ReactNode
-  runtimeMode: 'local' | 'cloud'
   displayName: string
-  authMode: 'local-none' | 'single-admin'
 }
 
 const NAV_ITEMS = [
@@ -37,16 +35,9 @@ const NAV_ITEMS = [
   { href: '/settings', label: '设置与 MCP', icon: Settings },
 ] as const
 
-export function AppShell({ children, runtimeMode, displayName, authMode }: AppShellProps) {
+export function AppShell({ children, displayName }: AppShellProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
-
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
-    router.refresh()
-  }
 
   return (
     <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -55,12 +46,12 @@ export function AppShell({ children, runtimeMode, displayName, authMode }: AppSh
         <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--text-primary)] text-xs font-bold text-[var(--bg-surface)]">
-              IH
+              DD
             </span>
             <span className="text-sm">DayDock</span>
           </Link>
           <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-            {runtimeMode === 'local' ? 'Local' : 'Cloud'}
+            Desktop
           </span>
         </div>
 
@@ -86,22 +77,9 @@ export function AppShell({ children, runtimeMode, displayName, authMode }: AppSh
         </nav>
 
         <div className="border-t border-[var(--border-subtle)] p-3">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[var(--text-primary)]">{displayName}</p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {authMode === 'local-none' ? '本地模式 · 免登录' : '私有云端账户'}
-              </p>
-            </div>
-            {authMode === 'single-admin' && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-md border border-[var(--border-subtle)] px-2 py-1 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              >
-                退出
-              </button>
-            )}
+          <div className="min-w-0 px-1">
+            <p className="truncate text-xs font-medium text-[var(--text-primary)]">{displayName}</p>
+            <p className="text-[11px] text-[var(--text-muted)]">本地桌面版 · 数据仅存本机</p>
           </div>
         </div>
       </aside>

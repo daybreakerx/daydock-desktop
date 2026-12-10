@@ -29,6 +29,7 @@ import {
   companies,
   fileAssets,
   interviews,
+  mcpTokens,
   oauthClients,
   prepMaterials,
   questionBank,
@@ -42,18 +43,12 @@ import {
   userProfiles,
   users,
 } from '@/db/schema'
-import { hashPassword, sha256Hex, verifyPassword } from '@/lib/crypto'
+import { sha256Hex } from '@/lib/crypto'
 import { AppError } from '@/lib/errors'
 import { enforceRateLimit, resetRateLimitBucketsForTest } from '@/lib/rate-limit'
 import { listAuditLogs, recordAuditLog } from '@/modules/audit/service'
-import {
-  changeAdminPassword,
-  ensurePrimaryOwner,
-  loginAdminWithPassword,
-  resolveWebActorFromSessionToken,
-} from '@/modules/auth/service'
+import { ensurePrimaryOwner } from '@/modules/auth/service'
 import { ALL_WEB_SCOPES, type ActorContext } from '@/modules/auth/types'
-import { createMcpPat } from '@/modules/mcp/tokens'
 import {
   type ImportConflictPlan,
   type SnapshotManifest,
@@ -85,16 +80,8 @@ const tempDirs: string[] = []
 
 const TEST_ENV_KEYS = [
   'DAYDOCK_DATA_DIR',
-  'DB_DRIVER',
-  'STORAGE_DRIVER',
-  'RUNTIME_MODE',
-  'AUTH_MODE',
-  'ADMIN_EMAIL',
   'ADMIN_DISPLAY_NAME',
-  'ADMIN_PASSWORD_HASH',
-  'AUTH_SECRET',
   'LOCAL_INGEST_ALLOWED_DIRS',
-  'MCP_ALLOWED_ORIGINS',
   'EXPORT_CLIENT_STREAM_THRESHOLD_MB',
   'DAYDOCK_ENABLE_TEST_RATE_LIMIT',
 ] as const
@@ -135,16 +122,8 @@ function configureTestEnv(
   overrides: Record<string, string | undefined> = {},
 ): void {
   process.env.DAYDOCK_DATA_DIR = dataDir
-  process.env.DB_DRIVER = 'pglite'
-  process.env.STORAGE_DRIVER = 'local'
-  process.env.RUNTIME_MODE = 'local'
-  process.env.AUTH_MODE = 'local-none'
-  delete process.env.ADMIN_EMAIL
   delete process.env.ADMIN_DISPLAY_NAME
-  delete process.env.ADMIN_PASSWORD_HASH
-  delete process.env.AUTH_SECRET
   delete process.env.LOCAL_INGEST_ALLOWED_DIRS
-  delete process.env.MCP_ALLOWED_ORIGINS
   delete process.env.EXPORT_CLIENT_STREAM_THRESHOLD_MB
   delete process.env.DAYDOCK_ENABLE_TEST_RATE_LIMIT
 
@@ -1094,8 +1073,14 @@ describe('Phase 4 — Lossless 19-table portability', () => {
       )
 
       // Auth material that must NEVER leak into the portability package.
-      const pat = await createMcpPat(sourceConn.db, sourceOwner, {
+      const syntheticPatToken = `daydock_ak_${randomUUID().replace(/-/g, '')}`
+      const syntheticPatPrefix = syntheticPatToken.slice(0, 24)
+      await sourceConn.db.insert(mcpTokens).values({
+        id: randomUUID(),
+        userId: sourceOwner.userId,
         name: 'Synthetic Secret PAT',
+        tokenPrefix: syntheticPatPrefix,
+        tokenHash: sha256Hex(syntheticPatToken),
         scopes: ['mcp:read', 'mcp:write'],
       })
       const oauthClientId = `daydock_oc_phase4_${randomUUID().replace(/-/g, '').slice(0, 12)}`
@@ -1151,8 +1136,8 @@ describe('Phase 4 — Lossless 19-table portability', () => {
         'oauth_clients',
         'oauth_tokens',
         '"sessions"',
-        pat.token,
-        pat.tokenPrefix,
+        syntheticPatToken,
+        syntheticPatPrefix,
         oauthClientId,
         syntheticSessionTokenHash,
       ]
@@ -2720,143 +2705,6 @@ describe('Phase 4 — Audit logs and tenant isolation', () => {
       })
       expect(tenantBAudits.items).toEqual([])
       expect(tenantBAudits.nextCursor).toBeNull()
-    } finally {
-      await conn.close()
-    }
-  })
-})
-
-// ============================================================================
-// Group 6 — Admin password change
-// ============================================================================
-
-describe('Phase 4 — Admin password change', () => {
-  it('15. audits failed changes, rejects weak passwords, rotates the hash, preserves the current session, revokes others, and allows new-password login', async () => {
-    const dataDir = await createTempDir('admin-password')
-    const oldPassword = 'OldSyntheticPassphrase-123'
-    const newPassword = 'NewSyntheticPassphrase-456'
-    const oldHash = await hashPassword(oldPassword)
-    configureTestEnv(dataDir, {
-      AUTH_MODE: 'single-admin',
-      ADMIN_EMAIL: 'owner@example.com',
-      ADMIN_DISPLAY_NAME: 'Synthetic Admin',
-      ADMIN_PASSWORD_HASH: oldHash,
-      AUTH_SECRET: 's'.repeat(32),
-    })
-    const conn = await createStandalonePgliteConnection({
-      dataDir,
-      role: 'test',
-    })
-
-    try {
-      const owner = await ensurePrimaryOwner(conn.db)
-      const actor: ActorContext = {
-        userId: owner.id,
-        email: owner.email,
-        displayName: owner.displayName,
-        role: owner.role,
-        authType: 'session',
-        scopes: [...ALL_WEB_SCOPES],
-      }
-
-      const login1 = await loginAdminWithPassword(conn.db, {
-        email: 'owner@example.com',
-        password: oldPassword,
-      })
-      const login2 = await loginAdminWithPassword(conn.db, {
-        email: 'owner@example.com',
-        password: oldPassword,
-      })
-      expect(login1.sessionToken).not.toBe(login2.sessionToken)
-
-      await expectAppError(
-        changeAdminPassword(conn.db, actor, {
-          currentPassword: 'WrongSyntheticPassphrase',
-          newPassword,
-          currentSessionToken: login1.sessionToken,
-        }),
-        401,
-        'INVALID_CREDENTIALS',
-      )
-      const failedAudits = await conn.db
-        .select()
-        .from(auditLogs)
-        .where(
-          and(
-            eq(auditLogs.userId, owner.id),
-            eq(auditLogs.event, 'auth.password_change_failed'),
-          ),
-        )
-      expect(failedAudits).toHaveLength(1)
-
-      await expectAppError(
-        changeAdminPassword(conn.db, actor, {
-          currentPassword: oldPassword,
-          newPassword: 'short',
-          currentSessionToken: login1.sessionToken,
-        }),
-        400,
-        'WEAK_PASSWORD',
-      )
-
-      const changed = await changeAdminPassword(conn.db, actor, {
-        currentPassword: oldPassword,
-        newPassword,
-        currentSessionToken: login1.sessionToken,
-        revokeOtherSessions: true,
-        ip: '198.51.100.10',
-      })
-      expect(changed.revokedOtherSessions).toBe(1)
-
-      const userRows = await conn.db
-        .select()
-        .from(users)
-        .where(eq(users.id, owner.id))
-      const updatedHash = userRows[0]?.passwordHash
-      expect(updatedHash).toBeTruthy()
-      expect(updatedHash).not.toBe(oldHash)
-      expect(await verifyPassword(newPassword, updatedHash!)).toBe(true)
-
-      const remainingSessions = await conn.db
-        .select()
-        .from(sessions)
-        .where(eq(sessions.userId, owner.id))
-      expect(remainingSessions).toHaveLength(1)
-      expect(
-        await resolveWebActorFromSessionToken(conn.db, login1.sessionToken),
-      ).not.toBeNull()
-      expect(
-        await resolveWebActorFromSessionToken(conn.db, login2.sessionToken),
-      ).toBeNull()
-
-      const changedAudits = await conn.db
-        .select()
-        .from(auditLogs)
-        .where(
-          and(
-            eq(auditLogs.userId, owner.id),
-            eq(auditLogs.event, 'auth.password_changed'),
-          ),
-        )
-      expect(changedAudits).toHaveLength(1)
-      expect(changedAudits[0]?.metaJson).toMatchObject({
-        revokedOtherSessions: 1,
-      })
-
-      await expectAppError(
-        loginAdminWithPassword(conn.db, {
-          email: 'owner@example.com',
-          password: oldPassword,
-        }),
-        401,
-        'INVALID_CREDENTIALS',
-      )
-      const newLogin = await loginAdminWithPassword(conn.db, {
-        email: 'owner@example.com',
-        password: newPassword,
-      })
-      expect(newLogin.actor.userId).toBe(owner.id)
-      expect(newLogin.sessionToken).not.toBe(login1.sessionToken)
     } finally {
       await conn.close()
     }

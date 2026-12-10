@@ -1,18 +1,13 @@
-import { cookies } from 'next/headers'
 import { CompaniesWorkspace } from '@/components/companies/CompaniesWorkspace'
 import { getDb } from '@/db/client'
 import { listCompanies } from '@/modules/applications/service'
-import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { resolveLocalOwnerActor } from '@/modules/auth/service'
 
 export const dynamic = 'force-dynamic'
 
 export default async function CompaniesPage() {
   const db = await getDb()
-  const cookieStore = await cookies()
-  const actor = await resolveWebActorFromSessionToken(
-    db,
-    cookieStore.get(SESSION_COOKIE_NAME)?.value,
-  )
+  const actor = await resolveLocalOwnerActor(db)
   if (!actor) return null
 
   const { items } = await listCompanies(db, actor, { limit: 50 })

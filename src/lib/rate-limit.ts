@@ -18,32 +18,15 @@ function getBuckets(): Map<string, Bucket> {
 }
 
 /**
- * Extracts client IP preferring edge-platform-authoritative headers
- * (Vercel / Cloudflare) so spoofed leftmost X-Forwarded-For values cannot
- * trivially bypass IP rate limiting or forge audit logs.
+ * Extracts the client IP for local single-user rate limiting. DayDock only
+ * listens on loopback, so x-real-ip is the only trusted hint; requests without
+ * it fall back to 127.0.0.1.
  */
 export function extractClientIp(request: Request): string {
-  const vercelIp = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
-  if (vercelIp) return vercelIp.slice(0, 80)
-
-  const cfIp = request.headers.get('cf-connecting-ip')?.trim()
-  if (cfIp) return cfIp.slice(0, 80)
-
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 80)
 
-  // Only fall back to rightmost X-Forwarded-For hop when running behind a reverse proxy
-  const xff = request.headers.get('x-forwarded-for')
-  if (xff) {
-    const parts = xff
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const last = parts[parts.length - 1]
-    if (last) return last.slice(0, 80)
-  }
-
-  return 'unknown'
+  return '127.0.0.1'
 }
 
 export function enforceRateLimit(options: {

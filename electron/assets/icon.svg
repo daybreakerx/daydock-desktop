@@ -1,0 +1,64 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="256"
+  height="256"
+  viewBox="0 0 256 256"
+  role="img"
+  aria-label="DayDock"
+>
+  <defs>
+    <linearGradient
+      id="daydock-bg"
+      x1="24"
+      y1="16"
+      x2="232"
+      y2="240"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0" stop-color="#1e293b" />
+      <stop offset="0.56" stop-color="#1d4ed8" />
+      <stop offset="1" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient
+      id="daydock-glyph"
+      x1="96"
+      y1="58"
+      x2="176"
+      y2="198"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#e0f2fe" />
+    </linearGradient>
+    <radialGradient
+      id="daydock-glow"
+      cx="0"
+      cy="0"
+      r="1"
+      gradientTransform="translate(188 56) rotate(90) scale(116)"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop offset="0" stop-color="#93c5fd" stop-opacity="0.34" />
+      <stop offset="1" stop-color="#93c5fd" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#daydock-bg)" />
+  <circle cx="188" cy="56" r="116" fill="url(#daydock-glow)" />
+  <rect
+    x="8.75"
+    y="8.75"
+    width="238.5"
+    height="238.5"
+    rx="55.25"
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.1"
+    stroke-width="1.5"
+  />
+  <path
+    fill="url(#daydock-glyph)"
+    fill-rule="evenodd"
+    d="M88 58h32c38.66 0 68 31.34 68 70s-29.34 70-68 70H88c-11.05 0-20-8.95-20-20V78c0-11.05 8.95-20 20-20Zm26 28v84h8c26 0 45-19 45-42s-19-42-45-42h-8Z"
+  />
+</svg>

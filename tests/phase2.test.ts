@@ -64,13 +64,7 @@ import { buildPermanentAssetKey } from '@/modules/storage/keys'
 // ============================================================================
 
 const tempDirs: string[] = []
-const TEST_ENV_KEYS = [
-  'DAYDOCK_DATA_DIR',
-  'DB_DRIVER',
-  'STORAGE_DRIVER',
-  'RUNTIME_MODE',
-  'AUTH_MODE',
-] as const
+const TEST_ENV_KEYS = ['DAYDOCK_DATA_DIR'] as const
 
 interface TestContext {
   dataDir: string
@@ -87,10 +81,6 @@ async function createTempDir(prefix: string): Promise<string> {
 async function setupTestContext(prefix: string): Promise<TestContext> {
   const dataDir = await createTempDir(prefix)
   process.env.DAYDOCK_DATA_DIR = dataDir
-  process.env.DB_DRIVER = 'pglite'
-  process.env.STORAGE_DRIVER = 'local'
-  process.env.RUNTIME_MODE = 'local'
-  process.env.AUTH_MODE = 'local-none'
   resetAppEnvCacheForTest()
 
   const db = await getDb()

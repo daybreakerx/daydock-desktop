@@ -9,6 +9,8 @@ export default defineConfig([
     '.next/**',
     'out/**',
     'build/**',
+    'dist-electron/**',
+    'release/**',
     'data/**',
     '.local/**',
     'drizzle/**',

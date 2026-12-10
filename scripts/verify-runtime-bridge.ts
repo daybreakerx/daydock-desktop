@@ -30,10 +30,6 @@ async function callStdioTool(
     env: {
       ...process.env,
       DAYDOCK_DATA_DIR: dataDir,
-      RUNTIME_MODE: 'local',
-      AUTH_MODE: 'local-none',
-      DB_DRIVER: 'pglite',
-      STORAGE_DRIVER: 'local',
     } as Record<string, string>,
   })
 
@@ -76,23 +72,21 @@ async function main() {
           PORT: String(port),
           APP_URL: `http://127.0.0.1:${port}`,
           DAYDOCK_DATA_DIR: dataDir,
-          RUNTIME_MODE: 'local',
-          AUTH_MODE: 'local-none',
-          DB_DRIVER: 'pglite',
-          STORAGE_DRIVER: 'local',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     )
 
     await waitForHealth(`http://127.0.0.1:${port}/api/health`)
-    const health = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()
+    const healthRes = await fetch(`http://127.0.0.1:${port}/api/health`)
+    if (healthRes.status !== 200) {
+      throw new Error(`/api/health returned HTTP ${healthRes.status}`)
+    }
+    const health = (await healthRes.json()) as { runtimeMode?: string }
     console.info('[spike]    /api/health:', health)
-
-    const wellKnown = await (
-      await fetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource`)
-    ).json()
-    console.info('[spike]    /.well-known/oauth-protected-resource:', wellKnown)
+    if (health.runtimeMode !== 'local') {
+      throw new Error(`/api/health runtimeMode is not "local": ${String(health.runtimeMode)}`)
+    }
 
     const dashboardHtml = await (await fetch(`http://127.0.0.1:${port}/dashboard`)).text()
     if (!dashboardHtml.includes('DayDock')) {

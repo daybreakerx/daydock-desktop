@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { readAppEnv } from '@/config/env'
 import { getActiveRuntimeBridge, getDb } from '@/db/client'
 import { safeEqualStrings } from '@/lib/crypto'
 import { AppError, toErrorResponse } from '@/lib/errors'
@@ -47,11 +46,6 @@ function isLoopbackHost(hostHeader: string | null): boolean {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const env = readAppEnv()
-    if (env.AUTH_MODE !== 'local-none' || env.DB_DRIVER !== 'pglite') {
-      return jsonNoStore({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-    }
-
     if (!isLoopbackHost(request.headers.get('host'))) {
       throw new AppError(403, 'FORBIDDEN_HOST', 'Local MCP bridge only accepts loopback Host headers')
     }

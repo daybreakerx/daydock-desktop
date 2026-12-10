@@ -16,20 +16,16 @@ import {
 type SettingsTab = 'mcp' | 'export' | 'security'
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound }> = [
-  { id: 'mcp', label: 'MCP 与 OAuth 接入', icon: KeyRound },
+  { id: 'mcp', label: '本地 MCP 接入', icon: KeyRound },
   { id: 'export', label: '迁移与导出中心', icon: ArrowLeftRight },
   { id: 'security', label: '安全与审计日志', icon: ShieldCheck },
 ]
 
 export function SettingsTabsWorkspace(props: {
   initialTab: SettingsTab
-  appOrigin: string
-  authMode: 'local-none' | 'single-admin'
-  storageDriver: 'local' | 'r2'
-  exportThresholdMb: number
-  initialPats: Parameters<typeof McpSettingsPanel>[0]['initialPats']
-  initialClients: Parameters<typeof McpSettingsPanel>[0]['initialClients']
-  initialTokens: Parameters<typeof McpSettingsPanel>[0]['initialTokens']
+  dataDir: string
+  bridgeActive: boolean
+  localIngestDirs: string[]
   initialImportSessions: ImportSessionItem[]
   initialAuditLogs: AuditLogViewItem[]
   initialAuditNextCursor: string | null
@@ -77,24 +73,18 @@ export function SettingsTabsWorkspace(props: {
 
       {activeTab === 'mcp' && (
         <McpSettingsPanel
-          appOrigin={props.appOrigin}
-          initialPats={props.initialPats}
-          initialClients={props.initialClients}
-          initialTokens={props.initialTokens}
+          dataDir={props.dataDir}
+          bridgeActive={props.bridgeActive}
+          localIngestDirs={props.localIngestDirs}
         />
       )}
 
       {activeTab === 'export' && (
-        <PortabilitySettingsPanel
-          storageDriver={props.storageDriver}
-          exportThresholdMb={props.exportThresholdMb}
-          initialSessions={props.initialImportSessions}
-        />
+        <PortabilitySettingsPanel initialSessions={props.initialImportSessions} />
       )}
 
       {activeTab === 'security' && (
         <SecurityAuditPanel
-          authMode={props.authMode}
           initialLogs={props.initialAuditLogs}
           initialNextCursor={props.initialAuditNextCursor}
         />

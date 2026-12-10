@@ -1,7 +1,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { getLocalDataPaths } from '@/config/data-dir'
 import { readAppEnv } from '@/config/env'
-import { createStandalonePgliteConnection, getDb, type AppDb } from '@/db/client'
+import { createStandalonePgliteConnection, type AppDb } from '@/db/client'
 import { isPidAlive, readRuntimeBridge, removeRuntimeBridge } from '@/db/pglite-lock'
 import { AppError } from '@/lib/errors'
 import { ensurePrimaryOwner } from '@/modules/auth/service'
@@ -126,22 +126,6 @@ async function tryCallWebBridge<TResult>(
 async function runWithLocalActor<T>(
   fn: (db: AppDb, actor: ActorContext) => Promise<T>,
 ): Promise<T> {
-  const env = readAppEnv()
-
-  if (env.DB_DRIVER === 'postgres') {
-    const db = await getDb()
-    const owner = await ensurePrimaryOwner(db)
-    const actor: ActorContext = {
-      userId: owner.id,
-      email: owner.email,
-      displayName: owner.displayName,
-      role: owner.role,
-      authType: 'local-owner',
-      scopes: [...ALL_WEB_SCOPES],
-    }
-    return fn(db, actor)
-  }
-
   const conn = await createStandalonePgliteConnection({
     role: 'mcp-cli',
     lockTimeoutMs: 10_000,
@@ -163,19 +147,16 @@ async function runWithLocalActor<T>(
 }
 
 async function executeLocalToolCall(toolName: string, args: unknown): Promise<unknown> {
-  const env = readAppEnv()
-  if (env.DB_DRIVER === 'pglite') {
-    const isLocalIngest = toolName === LOCAL_INGEST_TOOL_META.name
-    const bridged = await tryCallWebBridge(
-      { action: 'tool', toolName, args },
-      {
-        timeoutMs: isLocalIngest ? 60_000 : 15_000,
-        allowRetry: !isLocalIngest,
-      },
-    )
-    if (bridged.handled) {
-      return bridged.result
-    }
+  const isLocalIngest = toolName === LOCAL_INGEST_TOOL_META.name
+  const bridged = await tryCallWebBridge(
+    { action: 'tool', toolName, args },
+    {
+      timeoutMs: isLocalIngest ? 60_000 : 15_000,
+      allowRetry: !isLocalIngest,
+    },
+  )
+  if (bridged.handled) {
+    return bridged.result
   }
 
   return runWithLocalActor(async (db, actor) => {
@@ -191,41 +172,32 @@ async function executeLocalToolCall(toolName: string, args: unknown): Promise<un
 }
 
 async function executeLocalListResources() {
-  const env = readAppEnv()
-  if (env.DB_DRIVER === 'pglite') {
-    const bridged = await tryCallWebBridge<
-      Array<{ uri: string; name: string; description: string; mimeType: string }>
-    >({ action: 'list_resources' })
-    if (bridged.handled) {
-      return bridged.result
-    }
+  const bridged = await tryCallWebBridge<
+    Array<{ uri: string; name: string; description: string; mimeType: string }>
+  >({ action: 'list_resources' })
+  if (bridged.handled) {
+    return bridged.result
   }
   return runWithLocalActor((db, actor) => listResumePdfResources(db, actor))
 }
 
 async function executeLocalReadResource(uri: string): Promise<McpResourceBlobResult> {
-  const env = readAppEnv()
-  if (env.DB_DRIVER === 'pglite') {
-    const bridged = await tryCallWebBridge<McpResourceBlobResult>(
-      {
-        action: 'read_resource',
-        uri,
-      },
-      { timeoutMs: 60_000 },
-    )
-    if (bridged.handled) {
-      return bridged.result
-    }
+  const bridged = await tryCallWebBridge<McpResourceBlobResult>(
+    {
+      action: 'read_resource',
+      uri,
+    },
+    { timeoutMs: 60_000 },
+  )
+  if (bridged.handled) {
+    return bridged.result
   }
   return runWithLocalActor((db, actor) => readRegisteredMcpResource(db, actor, uri))
 }
 
 async function main() {
   const env = readAppEnv()
-  const includeLocalIngestTool =
-    env.RUNTIME_MODE === 'local' &&
-    env.AUTH_MODE === 'local-none' &&
-    env.LOCAL_INGEST_ALLOWED_DIRS_LIST.length > 0
+  const includeLocalIngestTool = env.LOCAL_INGEST_ALLOWED_DIRS_LIST.length > 0
 
   const server = createDayDockMcpServer(executeLocalToolCall, {
     includeLocalIngestTool,

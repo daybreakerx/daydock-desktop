@@ -339,14 +339,6 @@ export async function ingestLocalFileForLocalMcp(
 }> {
   const env = readAppEnv()
 
-  if (env.RUNTIME_MODE !== 'local' || env.AUTH_MODE !== 'local-none') {
-    throw new AppError(
-      403,
-      'LOCAL_INGEST_DISABLED',
-      'ingest_local_file is only available in local runtime mode',
-    )
-  }
-
   if (env.LOCAL_INGEST_ALLOWED_DIRS_LIST.length === 0) {
     throw new AppError(
       403,

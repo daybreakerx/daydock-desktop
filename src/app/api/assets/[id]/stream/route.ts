@@ -67,23 +67,6 @@ export async function GET(
 
     const storage = getStorageAdapter()
 
-    // In cloud R2 mode, redirect to short-lived presigned GET URL so large audio streams
-    // bypass Vercel Serverless response body limits and get native R2 Range 206 support.
-    if (storage.driver === 'r2') {
-      const signedUrl = await storage.presignGet(asset.storageKey, {
-        expiresInSeconds: 600,
-        filename: asset.originalName,
-        disposition: forceDownload || !isSafeInline ? 'attachment' : 'inline',
-      })
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: signedUrl,
-          'Cache-Control': 'no-store',
-        },
-      })
-    }
-
     const head = await storage.headObject(asset.storageKey)
     if (!head.exists || head.size === undefined) {
       return Response.json(

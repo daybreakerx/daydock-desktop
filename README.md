@@ -1,121 +1,223 @@
-# DayDock
+# DayDock 桌面版（`daydock-desktop`）
 
-一个开源、数据资产完全自主、AI 原生（**MCP 优先**）的个人面试归档与备考工作台。
+DayDock 是一个**开源、本地优先、数据自主**的个人面试归档与备考工作台。它把公司、投递、不可变简历快照、沟通记录、笔试、面试轮次、录音逐字稿、备考资料与全局面试题库收进同一个桌面应用，并通过本地 `stdio` MCP 让桌面 AI 客户端安全读取和写入这些个人上下文。
 
-DayDock 将求职与面试全生命周期沉淀在同一座结构化工作台中——公司、投递岗位、岗位 JD、状态流转、不可变投递简历快照、沟通记录、笔试测评、多轮面试复盘、面试原始录音与逐字稿、AI 备考资料以及跨公司全局面试题库——既支持现代化的 Web 界面日常管理，也能通过 **Model Context Protocol（MCP）** 让本地与云端 AI Agent 直接检索上下文、生成针对性备考资料并沉淀面经题库。
-
----
-
-## 核心特性
-
-- **单代码库双运行模式**：
-  - **本地开源模式（零 Docker）**：内置 **PGlite（PostgreSQL 16）** 嵌入式数据库 + 本地文件存储 + **本地 `stdio` MCP（`pnpm mcp:stdio`）**，通过跨进程文件锁与本地桥接与 Web 服务无缝协同。
-  - **个人云端模式**：**Vercel Serverless + Neon Postgres + Cloudflare R2** + **Remote Stateless Streamable HTTP MCP（`/api/mcp`）**，同时支持 **静态 Bearer PAT（`daydock_ak_...`）** 与 **OAuth 2.1 + PKCE（`S256`）（`daydock_oat_...`）**（完整实现 RFC 9728 / RFC 8414 / RFC 7591，可直接接入 Gemini Web 等网页端 MCP 连接器）。
-- **简历中心与不可变投递快照**：
-  - 零脚本 Markdown 简历解析器 + 声明式主题预设 + `css-tree` AST 安全净化 Scoped CSS + 左编右看 A4 实时画布（深色模式下纸张画布锁定纯白）+ 离线自包含 CSP-hardened HTML / 浏览器打印 A4 PDF 导出。
-  - 支持直接上传自备 PDF 简历，自动通过 `unpdf` 提取文本并做质量分级（`ok | low_text_warning | empty_or_scanned | failed`），同时支持人工校对覆盖 AI 读取文本。
-  - 投递绑定时一键冻结不可变快照（`resume_snapshots`），清晰区分 `actual_submitted_pdf`（实际投递 PDF）、`master_uploaded_pdf`（母版上传 PDF）与 `derived_render_pdf`（系统派生 PDF），修改或删除母版简历绝不影响历史投递记录。
-- **全流程面试档案与音频闭环**：
-  - 全部字段可选的个人基础资料 + AI 专属私密背景库（涉密与薪资偏好等敏感类别默认不对 Agent 公开）。
-  - 公司、投递（看板 / 表格切换）、状态历史、沟通记录与附件、笔试测评与附件、多轮面试复盘、原始录音上传与 HTTP `206` Range 拖拽播放、分段为真源的逐字稿编辑。
-- **备考资料、全局面试题库与完整 MCP 生态**：
-  - 支持岗位级、公司级、通用级备考资料，内置浮动目录沉浸阅读器与修订历史留痕。
-  - 全局面试题库支持折叠答案刷题模式、掌握度追踪，以及基于 PostgreSQL 16 `UNIQUE NULLS NOT DISTINCT` 的跨公司出现溯源防重统计。
-  - 统一 Tool Registry 提供 30 个业务工具、本地白名单 `ingest_local_file` 以及按需 PDF MCP Resources（`daydock://resumes/{id}/pdf`、`daydock://snapshots/{id}/pdf`）。
-- **真正的数据主权：双模式导入导出**：
-  - **系统无损迁移包（`.daydock.zip`）**：单 `REPEATABLE READ` 只读事务抓取全部 19 张业务表（严格排除会话、PAT 与 OAuth 令牌），自动完成 Owner ID 跨环境重映射；支持 S3/本地 `Range` ZIP/ZIP64 预检、断点续传、显式冲突决策（绝不静默按时间覆盖）以及云端大包在 Chromium 下的 `fflate` + `showSaveFilePicker` 浏览器直拉流式写盘。
-  - **人类可读个人归档（`DayDock-Archive-YYYYMMDD.zip`）**：生成结构清晰的中文目录树（含 Markdown、离线自包含 HTML 与 PDF 原件），明示明文敏感数据提醒，并提供「包含原始录音」与「包含高敏感 AI 背景笔记」两项独立勾选开关。
-- **多账户就绪与无障碍标准**：
-  - 全链路 `ActorContext` 租户隔离、组合外键 `(user_id, id)`、脱敏结构化审计日志与分层限流，并内置 `@axe-core/playwright` WCAG 2.2 AA 自动化无障碍检查。
+当前仓库是 **DayDock 开源本地桌面版**：Electron 承载 Next.js 本地服务，PGlite 与本地文件系统保存全部数据。无需 Docker、外部数据库或对象存储；应用不依赖 DayDock 托管服务。
 
 ---
 
-## 快速开始（本地模式 — 无需 Docker）
+## 技术栈与运行架构
 
-### 环境要求
-- Node.js `>= 22`
-- `pnpm` `>= 10`
+| 层级 | 技术 |
+| :--- | :--- |
+| 桌面壳 | **Electron**（单实例、原生系统托盘、白名单 IPC、安全导航守卫） |
+| Web 运行时 | **Next.js 16 App Router**（standalone 构建） + **React 19** + **TypeScript** |
+| 样式与组件 | **Tailwind CSS v4** + Lucide Icons |
+| 数据层 | **PGlite（嵌入式 PostgreSQL 16）** + **Drizzle ORM** |
+| 本地存储 | **Local FS**（`DAYDOCK_DATA_DIR/storage`，不经过对象存储） |
+| MCP | **本地 `stdio` MCP**（`@modelcontextprotocol/sdk`，跨进程 PGlite 所有权锁 + 本机回环桥接） |
+| 打包 | **electron-builder** + Next.js standalone 资源 |
 
-### 1. 安装并启动
+```text
+┌──────────────────────────────────────────────────────────┐
+│ Electron 主进程                                           │
+│  · 单实例锁 / 主窗口 / 系统托盘 / 白名单 IPC               │
+│  · fork standalone-entry.cjs                              │
+│  · 127.0.0.1 随机端口 + /api/health 就绪探测               │
+│  · before-quit → IPC shutdown → 等待 PGlite closeDb()      │
+└───────────────┬───────────────────────────────┬──────────┘
+                │ BrowserWindow                  │ child_process.fork
+                ▼                                ▼
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ Next.js standalone           │   │ 本地 MCP 客户端               │
+│  · React 工作台              │   │  · Electron 内置 mcp-stdio.cjs│
+│  · App Router / API          │◄──┤  · 或 pnpm mcp:stdio          │
+│  · PGlite                    │   │  · 本机桥接或独占锁直连       │
+│  · Local FS                  │   └──────────────────────────────┘
+└───────────────┬──────────────┘
+                ▼
+    DAYDOCK_DATA_DIR/
+      ├── pglite/                 # PGlite PostgreSQL 16 数据
+      ├── storage/                # 简历 PDF、录音等本地资产
+      ├── .pglite.owner.lock/     # 跨进程数据库所有权锁
+      ├── .runtime-bridge.json    # 本地 Web ↔ MCP 回环桥接
+      └── desktop.log             # Electron 轻量运行日志
+```
+
+---
+
+## 核心能力
+
+- **本地优先的面试档案闭环**：公司、投递看板、岗位 JD、状态流转、沟通记录与附件、笔试测评、多轮面试复盘全部落在一个本地数据库中。
+- **不可变简历快照**：Markdown 简历编辑、A4 实时预览、Scoped CSS 白名单净化、自备 PDF 上传与文本提取、投递时冻结快照，并区分实际投递 PDF、母版 PDF 与系统派生 PDF。
+- **录音与逐字稿**：原始录音本地保存，支持 HTTP Range 播放；逐字稿分段为真源，可回听校对。
+- **备考与题库**：岗位级、公司级、通用级备考资料，修订历史，全局面试题库与跨公司出现溯源。
+- **本地 `stdio` MCP**：在设置页一键复制 MCP 客户端配置。打包版直接复用应用内置的 `mcp-stdio.cjs`，不需要另装 Node 或 pnpm。
+- **系统托盘**：关闭主窗口默认驻留托盘；可随时重新打开 DayDock、打开本地数据目录或完全退出。
+- **无损迁移与可读归档**：支持 `.daydock.zip` 系统迁移包与人类可读归档，适合跨版本、跨设备迁移和长期留存。
+
+---
+
+## 环境要求
+
+- Node.js **>= 22**
+- pnpm **>= 10**
+- 首次执行 `pnpm install` 时，`electron` 会下载当前平台所需的 Electron 二进制。
 
 ```bash
 pnpm install
-cp .env.example .env.local
+cp .env.example .env.local   # 可选：调整本地数据目录等环境变量
+```
+
+---
+
+## 本地开发
+
+### 浏览器模式
+
+```bash
 pnpm dev
 ```
 
-启动后访问 `http://localhost:3000` 即可直接进入本地工作台（`AUTH_MODE=local-none` 无需登录，数据默认保存在 `DAYDOCK_DATA_DIR`）。
+打开 `http://localhost:3000`。该模式只启动 Next.js 开发服务器，适合日常 UI 与 API 开发；数据按 `DAYDOCK_DATA_DIR` 解析，未配置时使用操作系统应用数据目录。
 
-### 2. 接入本地 MCP（`stdio`）
+### 桌面开发模式
 
-在 Cursor、Claude Code、Antigravity、Windsurf 等桌面端 MCP 客户端中添加配置：
-
-```json
-{
-  "mcpServers": {
-    "daydock": {
-      "command": "pnpm",
-      "args": ["mcp:stdio"],
-      "cwd": "/你的本机绝对路径/DayDock"
-    }
-  }
-}
+```bash
+pnpm desktop:dev
 ```
 
-- 无论本地 Web 服务是否正在运行均可稳定使用：Web 运行时自动通过已鉴权的本机桥接路由；Web 未启动时按单次调用独占加锁执行并释放。
-- 如需让本地 Agent 直接导入本机录音或 PDF 文件（`ingest_local_file`），需在 `.env.local` 中显式配置 `LOCAL_INGEST_ALLOWED_DIRS` 白名单目录（默认关闭，且在访问文件系统前硬拦截 UNC、设备路径、符号链接及敏感目录）。
+`desktop:dev` 会：
+
+1. 用 esbuild 编译 `electron/main.ts` 与 `electron/preload.ts` 到 `dist-electron/`；
+2. 优先使用 `127.0.0.1:3000`，端口被占用时自动申请空闲端口；
+3. 运行 `pnpm exec next dev -H 127.0.0.1 -p <port>` 并等待 `/api/health` 返回 200；
+4. 以 `DAYDOCK_DEV_URL` 拉起 Electron 窗口；
+5. Electron 退出或脚本收到 `SIGINT` / `SIGTERM` 时终止开发服务器。
+
+桌面开发默认使用仓库下的 `data/` 作为共享数据目录（已被 `.gitignore` 忽略），也可通过 `DAYDOCK_DATA_DIR` 覆盖。
 
 ---
 
-## 云端个人部署指南（Vercel + Neon + Cloudflare R2）
+## 构建与打包
 
-1. **创建云端数据库（Neon Postgres 16+）**：
-   - 创建 Neon 项目并获取池化连接串（`DATABASE_URL`）与直连串（`DATABASE_URL_UNPOOLED`）。
-   - 使用直连串执行一次数据库迁移：
-     ```bash
-     DATABASE_URL_UNPOOLED="postgresql://..." pnpm db:migrate
-     ```
-2. **配置对象存储（Cloudflare R2）**：
-   - 创建私有 R2 Bucket，为你的 `APP_URL` 配置 CORS（允许 `GET`、`PUT`、`HEAD`，暴露 `ETag`、`Content-Range`、`Accept-Ranges`、`Content-Length`）。
-   - 为字面前缀 `staging/` 与 `tmp-imports/` 分别配置 **1 天自动过期** 的生命周期规则（永久资产目录 `assets/` 不设过期）。
-3. **生成管理员密码哈希与签名密钥**：
-   - 运行 `pnpm auth:hash` 生成 `scrypt` 格式的 `ADMIN_PASSWORD_HASH`。
-   - 生成至少 32 字节的随机十六进制字符串作为 `AUTH_SECRET`。
-4. **部署到 Vercel**：
-   - 推荐采用「公开源码仓 + 私有部署镜像仓」双远端模式，仅将私有镜像仓连接到 Vercel 自动部署，避免任何个人部署信息进入公开仓库。
-   - 在 Vercel 环境变量中配置 `RUNTIME_MODE=cloud`、`AUTH_MODE=single-admin`、`DB_DRIVER=postgres`、`STORAGE_DRIVER=r2`、`APP_URL=https://你的域名` 及 Neon / R2 / 管理员相关配置。
-   - 部署完成后，可在 `/settings?tab=mcp` 创建静态 PAT 接入桌面端 Agent，或在支持 OAuth 2.1 的网页端连接器（如 Gemini Web）中直接填写 `https://你的域名/api/mcp` 完成自动发现与授权。
+| 命令 | 说明 |
+| :--- | :--- |
+| `pnpm desktop:icons` | 从 `electron/assets/icon.svg` 重新生成 256×256 PNG 与多尺寸 PNG-in-ICO |
+| `pnpm build` | 生成 Next.js standalone 产物 |
+| `pnpm desktop:prepare` | 执行 `next build`，编译 Electron / MCP，并补齐 standalone、PGlite WASM 与本地外部运行时包 |
+| `pnpm desktop:start` | 先准备产物，再在本机以生产模式直接启动 Electron |
+| `pnpm desktop:pack` | 生成未压缩安装目录，输出到 `release/`，用于快速验收打包结果 |
+| `pnpm desktop:dist` | 生成当前平台安装包（Windows NSIS、macOS DMG/ZIP、Linux AppImage） |
+
+推荐的本地验收顺序：
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm desktop:prepare
+pnpm desktop:pack
+```
+
+产物检查：
+
+- `dist-electron/main.cjs`、`dist-electron/preload.cjs`、`dist-electron/mcp-stdio.cjs`
+- `.next/standalone/server.js`
+- `.next/standalone/standalone-entry.cjs`
+- `.next/standalone/mcp-stdio.cjs`
+- `.next/standalone/drizzle/`
+- `.next/standalone/node_modules/@electric-sql/pglite/dist/pglite.wasm` 与 `pglite.data`
+
+Windows 配置显式关闭了 `signAndEditExecutable`，便于在没有代码签名工具链的环境中完成本地打包；因此生成的安装包未签名，首次运行时可能出现系统安全提示。
 
 ---
 
-## 数据迁移与个人备份
+## 数据、日志与迁移
 
-在工作台「设置 → 迁移与导出中心」（`/settings?tab=export`）中清晰区分两种导出定位：
+### 数据目录
 
-| 对比项 | 系统无损迁移包（`.daydock.zip`） | 人类可读个人归档（`DayDock-Archive-YYYYMMDD.zip`） |
-| :--- | :--- | :--- |
-| **核心用途** | 本地开源模式 ↔ 云端个人模式完整无损迁入/迁出 | 脱离软件直接阅读、打印与长期离线留存 |
-| **是否可导回系统** | 是（支持跨账户 Owner ID 重映射、冲突逐项决策与断点重试） | 否 |
-| **包含内容** | 全部 19 张业务表 + 校验通过的二进制媒体（严禁包含会话/PAT/OAuth 凭据） | 中文目录树（Markdown、离线自包含 HTML、PDF 原件、可选原始录音与敏感笔记） |
+- **打包运行**：默认使用 Electron `app.getPath('userData')`。
+- **桌面开发**：默认使用仓库下 `data/`。
+- 可通过环境变量 `DAYDOCK_DATA_DIR` 显式指定固定路径。
+- 设置页的「本地 MCP 接入」展示当前数据目录；在 Electron 中可直接点击 **打开目录**。
+- Electron 运行日志写入 `DAYDOCK_DATA_DIR/desktop.log`。
+
+### `.daydock.zip` 跨版本迁移
+
+在「设置 → 迁移与导出中心」导出/导入 `.daydock.zip`。该格式：
+
+- 覆盖 19 张业务表及相关本地资产；
+- 严格排除会话、凭据、审计与导入运维表；
+- 支持冲突处理、断点状态机与 Owner ID 重映射；
+- 不承诺静默覆盖，危险操作会要求明确确认。
+
+迁移前请同时备份 **当前应用版本** 与整个数据目录。格式的兼容规则、字段范围与限制以
+[跨版本无损迁移契约](docs/portability-contract.md) 为准。
+
+---
+
+## 本地 MCP 接入
+
+1. 启动桌面版或 `pnpm dev`；
+2. 打开「设置 → 本地 MCP 接入」；
+3. 复制面板生成的 `mcpServers` 配置到 Cursor、Claude Code、Windsurf 等支持 stdio MCP 的桌面客户端；
+4. 打包版会展示应用内置的 `mcp-stdio.cjs` 绝对路径，开发版展示 `pnpm mcp:stdio`。
+
+本地 MCP 的安全边界：
+
+- 不暴露公网 HTTP MCP 端点，也不依赖远程账号系统；
+- Web 运行时优先通过已鉴权的 `127.0.0.1` 回环桥接执行；Web 未启动时以单次独占锁打开 PGlite，完成后立即释放；
+- `ingest_local_file` 默认关闭，必须显式配置 `LOCAL_INGEST_ALLOWED_DIRS`，并在访问文件系统前拦截 UNC、设备路径、ADS、符号链接与危险扩展名。
 
 ---
 
 ## 开发与验收命令
 
 ```bash
-pnpm dev              # 启动 Next.js 16 本地开发服务
-pnpm build            # 生产构建
-pnpm start            # 启动生产服务
-pnpm typecheck        # TypeScript 严格检查（tsc --noEmit）
-pnpm lint             # ESLint 检查
-pnpm test             # Vitest 全量集成测试套件（Phase 0–4，共 79 项）
-pnpm test:e2e         # Playwright E2E 与 WCAG 2.2 AA 无障碍门禁
-pnpm verify:bridge    # 本地 PGlite 跨进程锁与 stdio MCP 并发桥接验证
-pnpm db:generate      # 生成 Drizzle SQL 迁移到 drizzle/
-pnpm db:migrate       # 执行数据库迁移（PGlite 或云端 Postgres）
-pnpm auth:hash        # 生成管理员 scrypt 密码哈希
-pnpm mcp:stdio        # 运行本地 stdio MCP 服务
+pnpm dev              # Next.js 16 本地 Web 开发服务器
+pnpm desktop:dev      # 桌面开发模式（Next dev + Electron）
+pnpm build            # Next.js standalone 生产构建
+pnpm desktop:prepare  # 编译 Electron/MCP 并组装 standalone
+pnpm desktop:start    # 生产模式启动桌面应用
+pnpm desktop:pack     # 生成未压缩桌面目录
+pnpm desktop:dist     # 生成平台安装包
+pnpm typecheck        # TypeScript 严格类型检查
+pnpm lint             # ESLint 规则检查
+pnpm test             # Vitest 集成测试
+pnpm test:e2e         # Playwright E2E 与 WCAG 2.2 AA 无障碍检查
+pnpm verify:bridge    # PGlite 所有权锁与 stdio MCP 桥接验证
+pnpm db:generate      # 生成 Drizzle SQL 迁移
+pnpm db:migrate       # 执行 PGlite 数据库迁移
+pnpm mcp:stdio        # 从源码启动本地 stdio MCP
 ```
+
+---
+
+## 项目结构
+
+```text
+electron/                 # Electron 主进程、preload、standalone 停机包装器与图标
+scripts/                  # 图标生成、桌面构建/开发、MCP stdio、迁移与桥接验证
+src/app/                  # Next.js App Router 页面与 API
+src/components/           # 工作台 UI 与设置面板
+src/db/                   # Drizzle 客户端、PGlite 锁与桥接
+src/modules/              # 档案、简历、录音、备考、MCP、迁移等领域逻辑
+drizzle/                  # PostgreSQL 16 SQL 迁移
+docs/                     # 架构、迁移契约与 ADR
+tests/                    # Vitest 与 Playwright 测试
+dist-electron/            # 构建产物（忽略）
+release/                  # 安装包与解包产物（忽略）
+```
+
+---
+
+## 安全与隐私
+
+- 所有业务数据默认留在本机；仓库禁止提交真实个人信息、密钥、连接串或本机私有路径。
+- 主窗口启用 `contextIsolation`、`sandbox` 并关闭 `nodeIntegration`；渲染进程仅能调用白名单 IPC。
+- 主进程拦截跨源导航；同源打印页与快照预览可在受同等保护的子窗口中打开，外部 `http(s)` 链接交给系统浏览器。
+- 本地服务只监听 `127.0.0.1` 的随机空闲端口，不暴露到局域网。
+- 上传资产执行 MIME/魔数校验；简历自定义 CSS 经 `css-tree` AST 白名单净化；系统不执行用户提交的 JS/Python 脚本。
 
 ---
 
@@ -123,5 +225,4 @@ pnpm mcp:stdio        # 运行本地 stdio MCP 服务
 
 - [跨版本无损迁移契约（`.daydock.zip`）](docs/portability-contract.md)
 - [系统架构、数据模型与安全设计参考](docs/architecture.md)
-- [ADR 0001：MCP 协议、运行时打包与双数据库策略](docs/adr/0001-mcp-and-runtime.md)
 - [工程规范与 Agent 协作指南](AGENTS.md)

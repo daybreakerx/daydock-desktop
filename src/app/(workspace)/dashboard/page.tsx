@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { cookies } from 'next/headers'
 import { and, count, eq, isNotNull, isNull, ne, notExists, or } from 'drizzle-orm'
 import {
   AlertCircle,
@@ -22,17 +21,13 @@ import {
   resumeSnapshotArtifacts,
   resumeSnapshots,
 } from '@/db/schema'
-import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { resolveLocalOwnerActor } from '@/modules/auth/service'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
   const db = await getDb()
-  const cookieStore = await cookies()
-  const actor = await resolveWebActorFromSessionToken(
-    db,
-    cookieStore.get(SESSION_COOKIE_NAME)?.value,
-  )
+  const actor = await resolveLocalOwnerActor(db)
 
   if (!actor) return null
 
@@ -302,7 +297,7 @@ export default async function DashboardPage() {
                   <span>3. 接入 AI Agent (MCP)</span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  支持桌面端静态密钥（PAT）、Gemini Web OAuth 2.1 远程授权，以及本地 stdio MCP。
+                  支持通过本地 stdio MCP 接入 Cursor、Claude Code、Antigravity 等 AI 助手。
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)]">

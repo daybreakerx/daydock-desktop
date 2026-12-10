@@ -1,0 +1,46 @@
+appId: cn.daybreaker.daydock
+productName: DayDock
+asar: true
+
+directories:
+  output: release
+  buildResources: electron/assets
+
+files:
+  - dist-electron/main.cjs
+  - dist-electron/preload.cjs
+  - electron/assets/icon.png
+  - package.json
+  - '!node_modules/**'
+
+# electron-builder's createFilter always drops the root node_modules directory
+# from extraResources, which leaves the standalone runtime without Next.js and
+# PGlite. Materialize the standalone tree in afterPack instead, dereferencing
+# every symlink/Junction so the packaged app has a fully self-contained runtime.
+afterPack: scripts/electron-after-pack.cjs
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: electron/assets/icon.ico
+  signAndEditExecutable: false
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: DayDock
+
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.productivity
+  icon: electron/assets/icon.png
+
+linux:
+  target:
+    - AppImage
+  category: Office
+  icon: electron/assets/icon.png

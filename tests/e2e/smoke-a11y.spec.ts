@@ -57,6 +57,8 @@ test.describe('DayDock E2E & WCAG 2.2 AA Accessibility Gate', () => {
   }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' })
 
+    await expect(page.getByRole('heading', { name: '本地 stdio MCP 接入' })).toBeVisible()
+
     // Switch to Migration & Export tab
     await page.getByRole('tab', { name: '迁移与导出中心' }).click()
     await expect(page.getByText('系统无损迁移包（.daydock.zip）')).toBeVisible()
@@ -75,7 +77,7 @@ test.describe('DayDock E2E & WCAG 2.2 AA Accessibility Gate', () => {
 
     // Switch to Security & Audit tab
     await page.getByRole('tab', { name: '安全与审计日志' }).click()
-    await expect(page.getByText('管理员登录密码与会话安全')).toBeVisible()
+    await expect(page.getByText('本地数据隐私与安全边界')).toBeVisible()
     await expect(page.getByText('结构化安全审计日志')).toBeVisible()
 
     const secAxe = await new AxeBuilder({ page })

@@ -27,10 +27,6 @@ export default defineConfig({
     env: {
       ...process.env,
       APP_URL: baseURL,
-      RUNTIME_MODE: 'local',
-      AUTH_MODE: 'local-none',
-      DB_DRIVER: 'pglite',
-      STORAGE_DRIVER: 'local',
       DAYDOCK_DATA_DIR: e2eDataDir,
     },
   },

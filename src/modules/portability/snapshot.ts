@@ -1014,14 +1014,7 @@ export async function buildClientStreamExportPlan(
 
     if (!options.metadataOnly) {
       totalAssetBytes += asset.byteSize
-      const downloadUrl =
-        storage.driver === 'r2'
-          ? await storage.presignGet(asset.storageKey, {
-              expiresInSeconds: 900,
-              disposition: 'attachment',
-              filename: `${asset.id}.${ext}`,
-            })
-          : `/api/assets/${asset.id}/stream?download=1`
+      const downloadUrl = `/api/assets/${asset.id}/stream?download=1`
 
       assetDownloads.push({
         id: asset.id,
@@ -1047,11 +1040,6 @@ export async function buildClientStreamExportPlan(
   const dataJsonText = JSON.stringify(snapshotData)
   const estimatedTotalBytes = Buffer.byteLength(dataJsonText, 'utf8') + totalAssetBytes
   const thresholdBytes = env.EXPORT_CLIENT_STREAM_THRESHOLD_MB * 1024 * 1024
-  const cloudSyncCapBytes = 3_500_000
-  const recommendClientStreaming =
-    storage.driver === 'r2'
-      ? estimatedTotalBytes > cloudSyncCapBytes || estimatedTotalBytes > thresholdBytes
-      : estimatedTotalBytes > thresholdBytes
 
   return {
     manifest,
@@ -1060,7 +1048,7 @@ export async function buildClientStreamExportPlan(
     estimatedTotalBytes,
     thresholdBytes,
     storageDriver: storage.driver,
-    recommendClientStreaming,
+    recommendClientStreaming: false,
   }
 }
 
@@ -1126,7 +1114,6 @@ export async function createSystemSnapshotStream(
   const snapshotData = await readExportSnapshotData(db, actor)
   const manifestAssets: SnapshotManifest['assets'] = []
   const assetsToStream: Array<{ storageKey: string; archivePath: string }> = []
-  let estimatedBytes = Buffer.byteLength(JSON.stringify(snapshotData), 'utf8')
 
   for (const asset of snapshotData.fileAssets) {
     const ext = extractAssetExtension(asset.originalName, asset.mimeType)
@@ -1143,17 +1130,8 @@ export async function createSystemSnapshotStream(
       archivePath,
     })
     if (!options.metadataOnly) {
-      estimatedBytes += asset.byteSize
       assetsToStream.push({ storageKey: asset.storageKey, archivePath })
     }
-  }
-
-  if (storage.driver === 'r2' && estimatedBytes > 4_000_000) {
-    throw new AppError(
-      413,
-      'USE_CLIENT_STREAMING',
-      'Archive exceeds cloud synchronous response limit; use ?mode=plan with browser streaming.',
-    )
   }
 
   const manifest: SnapshotManifest = {

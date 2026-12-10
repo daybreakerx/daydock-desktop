@@ -16,10 +16,6 @@ export interface McpResourceBlobResult {
 const RESUME_PDF_URI_RE = /^daydock:\/\/resumes\/([0-9a-f-]{36})\/pdf$/i
 const SNAPSHOT_PDF_URI_RE = /^daydock:\/\/snapshots\/([0-9a-f-]{36})\/pdf$/i
 
-// Cap synchronous HTTP/cloud MCP resource blobs to ~3 MB binary (~4 MB base64 JSON)
-// to stay safely under Vercel Serverless 4.5 MB synchronous response body limits.
-const MAX_CLOUD_MCP_RESOURCE_BYTES = 3_000_000
-
 async function readPdfAssetAsBase64(
   storage: StorageAdapter,
   storageKey: string,
@@ -74,11 +70,7 @@ export async function readRegisteredMcpResource(
   storage: StorageAdapter = getStorageAdapter(),
 ): Promise<McpResourceBlobResult> {
   requireScope(actor, 'mcp:read')
-  const env = readAppEnv()
-  const maxResourceBytes =
-    env.RUNTIME_MODE === 'cloud'
-      ? Math.min(env.MAX_PDF_BYTES, MAX_CLOUD_MCP_RESOURCE_BYTES)
-      : env.MAX_PDF_BYTES
+  const maxResourceBytes = readAppEnv().MAX_PDF_BYTES
 
   const resumeMatch = RESUME_PDF_URI_RE.exec(uri.trim())
   if (resumeMatch) {

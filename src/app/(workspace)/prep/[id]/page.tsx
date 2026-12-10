@@ -1,9 +1,8 @@
-import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { PrepReaderWorkspace } from '@/components/prep/PrepReaderWorkspace'
 import { getDb } from '@/db/client'
 import { AppError } from '@/lib/errors'
-import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { resolveLocalOwnerActor } from '@/modules/auth/service'
 import { getPrepMaterial } from '@/modules/prep/service'
 
 export const dynamic = 'force-dynamic'
@@ -14,11 +13,7 @@ export default async function PrepDetailPage({
   params: Promise<{ id: string }>
 }) {
   const db = await getDb()
-  const cookieStore = await cookies()
-  const actor = await resolveWebActorFromSessionToken(
-    db,
-    cookieStore.get(SESSION_COOKIE_NAME)?.value,
-  )
+  const actor = await resolveLocalOwnerActor(db)
   if (!actor) return null
 
   const { id } = await params

@@ -1,8 +1,7 @@
-import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { ResumeEditorWorkspace } from '@/components/resumes/ResumeEditorWorkspace'
 import { getDb } from '@/db/client'
-import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { resolveLocalOwnerActor } from '@/modules/auth/service'
 import { getOrInitProfile } from '@/modules/profile/service'
 import { getResume, listResumeThemes } from '@/modules/resumes/service'
 
@@ -14,11 +13,7 @@ export default async function ResumeDetailPage({
   params: Promise<{ id: string }>
 }) {
   const db = await getDb()
-  const cookieStore = await cookies()
-  const actor = await resolveWebActorFromSessionToken(
-    db,
-    cookieStore.get(SESSION_COOKIE_NAME)?.value,
-  )
+  const actor = await resolveLocalOwnerActor(db)
   if (!actor) return null
 
   const { id } = await params

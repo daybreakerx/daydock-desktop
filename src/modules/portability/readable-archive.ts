@@ -799,14 +799,7 @@ export async function buildReadableArchivePlan(
       archivePath: ref.archivePath,
       assetId: ref.assetId,
       byteSize: ref.byteSize,
-      downloadUrl:
-        storage.driver === 'r2'
-          ? await storage.presignGet(ref.storageKey, {
-              expiresInSeconds: 900,
-              disposition: 'attachment',
-              filename: ref.originalName,
-            })
-          : `/api/assets/${ref.assetId}/stream?download=1`,
+      downloadUrl: `/api/assets/${ref.assetId}/stream?download=1`,
     })),
   )
 
@@ -816,8 +809,7 @@ export async function buildReadableArchivePlan(
     textEntries: plan.textEntries,
     binaryDownloads,
     storageDriver: storage.driver,
-    recommendClientStreaming:
-      storage.driver === 'r2' && plan.summary.estimatedTotalBytes > 3_500_000,
+    recommendClientStreaming: false,
   }
 }
 

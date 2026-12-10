@@ -200,7 +200,7 @@ export function ResumesWorkspace({
         return
       }
 
-      // Step 2: Upload bytes directly to local/R2 staging
+      // Step 2: Upload bytes directly to local storage staging
       const putRes = await fetch(presignData.upload.url, {
         method: 'PUT',
         headers: presignData.upload.headers,

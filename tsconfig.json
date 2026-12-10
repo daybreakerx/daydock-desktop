@@ -25,6 +25,7 @@
   },
   "include": [
     "next-env.d.ts",
+    "electron/**/*.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",

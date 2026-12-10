@@ -8,6 +8,10 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Electron build & packaging outputs
+dist-electron/
+release/
+
 # Environment & local secrets (never commit real deployment info)
 .env
 .env.*

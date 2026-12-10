@@ -4,7 +4,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { POST as mcpPost } from '@/app/api/mcp/route'
 import { resetAppEnvCacheForTest } from '@/config/env'
 import { closeDb, getDb, type AppDb } from '@/db/client'
 import {
@@ -29,12 +28,11 @@ import {
   assertSafeLocalIngestPathString,
   ingestLocalFileForLocalMcp,
 } from '@/modules/mcp/local-ingest'
-import { invokeRegisteredMcpTool, MCP_TOOL_REGISTRY } from '@/modules/mcp/registry'
+import { invokeRegisteredMcpTool } from '@/modules/mcp/registry'
 import {
   listResumePdfResources,
   readRegisteredMcpResource,
 } from '@/modules/mcp/resources'
-import { createMcpPat } from '@/modules/mcp/tokens'
 import {
   ARCHIVABLE_ENTITY_TYPES,
   addQuestionOccurrence,
@@ -66,15 +64,7 @@ import { completeAssetUpload, presignAssetUpload } from '@/modules/storage/asset
 // ============================================================================
 
 const tempDirs: string[] = []
-const TEST_ENV_KEYS = [
-  'DAYDOCK_DATA_DIR',
-  'DB_DRIVER',
-  'STORAGE_DRIVER',
-  'RUNTIME_MODE',
-  'AUTH_MODE',
-  'LOCAL_INGEST_ALLOWED_DIRS',
-  'MCP_ALLOWED_ORIGINS',
-] as const
+const TEST_ENV_KEYS = ['DAYDOCK_DATA_DIR', 'LOCAL_INGEST_ALLOWED_DIRS'] as const
 
 interface TestContext {
   dataDir: string
@@ -91,12 +81,7 @@ async function createTempDir(prefix: string): Promise<string> {
 async function setupTestContext(prefix: string): Promise<TestContext> {
   const dataDir = await createTempDir(prefix)
   process.env.DAYDOCK_DATA_DIR = dataDir
-  process.env.DB_DRIVER = 'pglite'
-  process.env.STORAGE_DRIVER = 'local'
-  process.env.RUNTIME_MODE = 'local'
-  process.env.AUTH_MODE = 'local-none'
   delete process.env.LOCAL_INGEST_ALLOWED_DIRS
-  delete process.env.MCP_ALLOWED_ORIGINS
   resetAppEnvCacheForTest()
 
   const db = await getDb()
@@ -406,37 +391,6 @@ interface McpArchiveResult {
   id: string
   archived: true
   version: number
-}
-
-interface ToolsListResponse {
-  result?: { tools?: Array<{ name: string }> }
-}
-
-interface JsonErrorEnvelope {
-  error?: { code?: string; message?: string }
-}
-
-function buildMcpToolsListRequest(
-  token: string,
-  origin: string | null = 'http://localhost:3000',
-): Request {
-  const headers: Record<string, string> = {
-    authorization: `Bearer ${token}`,
-    'content-type': 'application/json',
-    accept: 'application/json, text/event-stream',
-  }
-  if (origin) headers.origin = origin
-
-  return new Request('http://localhost:3000/api/mcp', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/list',
-      params: {},
-    }),
-  })
 }
 
 // ============================================================================
@@ -1332,41 +1286,6 @@ describe('Phase 3 — MCP agent loop, scopes & remote HTTP defense', () => {
     const persistedQuestion = await getQuestion(db, owner, question.id)
     expect(persistedQuestion.version).toBe(1)
     expect(persistedQuestion.isArchived).toBe(false)
-  })
-
-  it('3c. exposes registry tools over Remote HTTP but never ingest_local_file and rejects bad Origin', async () => {
-    const { db } = await setupTestContext('mcp-remote')
-    const actor = await createUserAndActor(db, {
-      displayName: 'Remote MCP Owner',
-      email: 'owner@example.com',
-      authType: 'pat',
-      scopes: ['mcp:read'],
-    })
-    const pat = await createMcpPat(db, actor, {
-      name: 'Phase 3 Remote Read Only',
-      scopes: ['mcp:read'],
-    })
-
-    const response = await mcpPost(buildMcpToolsListRequest(pat.token))
-    expect(response.status).toBe(200)
-    const payload = (await response.json()) as ToolsListResponse
-    const tools = payload.result?.tools ?? []
-    const names = tools.map((tool) => tool.name)
-
-    expect(new Set(names)).toEqual(
-      new Set(MCP_TOOL_REGISTRY.map((tool) => tool.name)),
-    )
-    expect(names).toContain('get_candidate_context')
-    expect(names).toContain('upsert_prep_material')
-    expect(names).toContain('archive_record')
-    expect(names).not.toContain('ingest_local_file')
-
-    const forbidden = await mcpPost(
-      buildMcpToolsListRequest(pat.token, 'https://evil.example.test'),
-    )
-    expect(forbidden.status).toBe(403)
-    const forbiddenBody = (await forbidden.json()) as JsonErrorEnvelope
-    expect(forbiddenBody.error?.code).toBe('FORBIDDEN_ORIGIN')
   })
 })
 

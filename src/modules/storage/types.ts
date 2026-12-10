@@ -30,7 +30,7 @@ export interface PresignPutResult {
 }
 
 export interface StorageAdapter {
-  readonly driver: 'local' | 'r2'
+  readonly driver: 'local'
   putBuffer(key: string, data: Buffer | Uint8Array, contentType: string): Promise<{ etag?: string }>
   getBuffer(key: string): Promise<Buffer>
   getRange(key: string, start: number, end: number): Promise<StorageRangeResult>
@@ -45,22 +45,4 @@ export interface StorageAdapter {
     key: string,
     options: { contentLength: number; contentType: string; expiresInSeconds?: number },
   ): Promise<PresignPutResult>
-  presignGet(
-    key: string,
-    options?: { expiresInSeconds?: number; filename?: string; disposition?: 'inline' | 'attachment' },
-  ): Promise<string>
-  createMultipartUpload?(key: string, contentType: string): Promise<{ uploadId: string }>
-  presignUploadPart?(
-    key: string,
-    uploadId: string,
-    partNumber: number,
-    contentLength: number,
-    expiresInSeconds?: number,
-  ): Promise<PresignPutResult>
-  completeMultipartUpload?(
-    key: string,
-    uploadId: string,
-    parts: Array<{ partNumber: number; etag: string }>,
-  ): Promise<{ etag?: string }>
-  abortMultipartUpload?(key: string, uploadId: string): Promise<void>
 }

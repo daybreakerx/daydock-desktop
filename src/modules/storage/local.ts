@@ -8,10 +8,19 @@ import { AppError } from '@/lib/errors'
 import { assertValidStorageKey } from './keys'
 import type { PresignPutResult, StorageAdapter, StorageHeadResult, StorageRangeResult } from './types'
 
-const EPHEMERAL_LOCAL_SECRET = randomBytes(32).toString('hex')
+const globalForLocalStorage = globalThis as typeof globalThis & {
+  __daydockLocalPresignSecret?: string
+}
+
+// Cache the HMAC secret on globalThis so `next dev` HMR reloads keep previously
+// issued local upload signatures valid.
+const EPHEMERAL_LOCAL_SECRET =
+  globalForLocalStorage.__daydockLocalPresignSecret ?? randomBytes(32).toString('hex')
+
+globalForLocalStorage.__daydockLocalPresignSecret = EPHEMERAL_LOCAL_SECRET
 
 export function getLocalPresignSecret(): string {
-  return readAppEnv().AUTH_SECRET?.trim() || EPHEMERAL_LOCAL_SECRET
+  return EPHEMERAL_LOCAL_SECRET
 }
 
 export class LocalStorageAdapter implements StorageAdapter {
@@ -124,11 +133,5 @@ export class LocalStorageAdapter implements StorageAdapter {
       },
       expiresAt: new Date(exp * 1000).toISOString(),
     }
-  }
-
-  async presignGet(key: string): Promise<string> {
-    const safeKey = assertValidStorageKey(key)
-    const origin = new URL(readAppEnv().APP_URL).origin
-    return `${origin}/api/assets/stream?key=${encodeURIComponent(safeKey)}`
   }
 }
