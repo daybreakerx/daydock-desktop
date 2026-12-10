@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, ne } from 'drizzle-orm'
 import { readAppEnv } from '@/config/env'
 import type { AppDb } from '@/db/client'
 import { sessions, userProfiles, users } from '@/db/schema'
-import { generateRandomToken, sha256Hex, verifyPassword } from '@/lib/crypto'
+import { generateRandomToken, hashPassword, sha256Hex, verifyPassword } from '@/lib/crypto'
 import { AppError } from '@/lib/errors'
-import { logAuditEvent } from '@/lib/logger'
+import { recordAuditLog } from '@/modules/audit/service'
 import { ALL_WEB_SCOPES, type ActorContext } from './types'
 
 export const SESSION_COOKIE_NAME = 'ihub_session'
@@ -161,7 +161,13 @@ export async function loginAdminWithPassword(
   const passwordMatches = await verifyPassword(input.password, effectiveHash)
 
   if (!emailMatches || !passwordMatches) {
-    logAuditEvent('auth.login_failed', { ip: input.ip ?? null }, 'warn')
+    await recordAuditLog(db, {
+      userId: owner.id,
+      event: 'auth.login_failed',
+      actorType: 'anonymous',
+      ip: input.ip ?? null,
+      level: 'warn',
+    }).catch(() => {})
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password')
   }
 
@@ -178,7 +184,12 @@ export async function loginAdminWithPassword(
     ip: input.ip?.slice(0, 80) ?? null,
   })
 
-  logAuditEvent('auth.login_succeeded', { userId: owner.id, ip: input.ip ?? null })
+  await recordAuditLog(db, {
+    userId: owner.id,
+    event: 'auth.login_succeeded',
+    actorType: 'session',
+    ip: input.ip ?? null,
+  }).catch(() => {})
 
   return {
     sessionToken,
@@ -266,4 +277,102 @@ export async function revokeSessionToken(db: AppDb, sessionToken: string | null)
   if (!sessionToken) return
   const tokenHash = sha256Hex(sessionToken)
   await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash))
+}
+
+export async function changeAdminPassword(
+  db: AppDb,
+  actor: ActorContext,
+  input: {
+    currentPassword: string
+    newPassword: string
+    currentSessionToken?: string | null
+    revokeOtherSessions?: boolean
+    ip?: string | null
+  },
+): Promise<{ updatedAt: string; revokedOtherSessions: number }> {
+  const env = readAppEnv()
+  if (env.AUTH_MODE !== 'single-admin') {
+    throw new AppError(
+      400,
+      'AUTH_NOT_REQUIRED',
+      'Password management is only available in single-admin mode',
+    )
+  }
+
+  if (input.newPassword.length < 10 || input.newPassword.length > 128) {
+    throw new AppError(
+      400,
+      'WEAK_PASSWORD',
+      'New password must be between 10 and 128 characters',
+    )
+  }
+
+  const rows = await db
+    .select({ id: users.id, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, actor.userId))
+    .limit(1)
+  const user = rows[0]
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'User not found')
+  }
+
+  const effectiveHash = user.passwordHash ?? env.ADMIN_PASSWORD_HASH?.trim()
+  if (!effectiveHash) {
+    throw new AppError(
+      503,
+      'ADMIN_NOT_CONFIGURED',
+      'Admin password is not configured',
+    )
+  }
+
+  const ok = await verifyPassword(input.currentPassword, effectiveHash)
+  if (!ok) {
+    await recordAuditLog(db, {
+      userId: actor.userId,
+      event: 'auth.password_change_failed',
+      actorType: actor.authType,
+      ip: input.ip ?? null,
+      level: 'warn',
+    }).catch(() => {})
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect')
+  }
+
+  const nextHash = await hashPassword(input.newPassword)
+  const now = new Date()
+  let revokedOtherSessions = 0
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ passwordHash: nextHash, updatedAt: now })
+      .where(eq(users.id, actor.userId))
+
+    if (input.revokeOtherSessions !== false) {
+      const currentHash = input.currentSessionToken ? sha256Hex(input.currentSessionToken) : null
+      const deleted = currentHash
+        ? await tx
+            .delete(sessions)
+            .where(and(eq(sessions.userId, actor.userId), ne(sessions.tokenHash, currentHash)))
+            .returning({ id: sessions.id })
+        : await tx
+            .delete(sessions)
+            .where(eq(sessions.userId, actor.userId))
+            .returning({ id: sessions.id })
+      revokedOtherSessions = deleted.length
+    }
+  })
+
+  await recordAuditLog(db, {
+    userId: actor.userId,
+    event: 'auth.password_changed',
+    actorType: actor.authType,
+    ip: input.ip ?? null,
+    metaJson: { revokedOtherSessions },
+  })
+
+  return {
+    updatedAt: now.toISOString(),
+    revokedOtherSessions,
+  }
 }

@@ -247,6 +247,7 @@ export function ApplicationsWorkspace({
           <div className="grid gap-3 sm:grid-cols-2">
             {companyMode === 'existing' && companies.length > 0 ? (
               <select
+                aria-label="选择已有公司"
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
                 className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
@@ -278,6 +279,7 @@ export function ApplicationsWorkspace({
             />
 
             <select
+              aria-label="投递状态"
               value={status}
               onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"

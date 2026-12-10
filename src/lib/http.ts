@@ -104,6 +104,8 @@ const WINDOWS_RESERVED_NAMES = new Set([
   'PRN',
   'AUX',
   'NUL',
+  'CONIN$',
+  'CONOUT$',
   'COM1',
   'COM2',
   'COM3',
@@ -130,15 +132,20 @@ export function sanitizeExportSegment(
   shortId?: string,
 ): string {
   let cleaned = rawName
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_')
     .replace(/\s+/g, ' ')
     .trim()
+    .slice(0, 80)
     .replace(/[. ]+$/g, '')
 
-  if (!cleaned || WINDOWS_RESERVED_NAMES.has(cleaned.toUpperCase())) {
+  const stem = (cleaned.split('.')[0] ?? '').trim().toUpperCase()
+  if (
+    !cleaned ||
+    WINDOWS_RESERVED_NAMES.has(cleaned.toUpperCase()) ||
+    WINDOWS_RESERVED_NAMES.has(stem)
+  ) {
     cleaned = fallback
   }
 
-  cleaned = cleaned.slice(0, 80)
   return shortId ? `${cleaned}_${shortId.slice(0, 8)}` : cleaned
 }

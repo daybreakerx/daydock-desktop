@@ -7,6 +7,7 @@ import {
   readBoundedJsonBody,
   requireJsonContentType,
 } from '@/lib/http'
+import { enforceRateLimit, extractClientIp } from '@/lib/rate-limit'
 import {
   buildSessionCookieHeader,
   loginAdminWithPassword,
@@ -22,6 +23,10 @@ const loginSchema = z.strictObject({
 export async function POST(request: Request): Promise<Response> {
   try {
     assertSameOriginRequest(request)
+    const clientIp = extractClientIp(request)
+    enforceRateLimit({ key: `auth:login:${clientIp}`, limit: 15, windowMs: 60_000 })
+    // Defense-in-depth global single-admin login cap prevents IP/header rotation brute force
+    enforceRateLimit({ key: 'auth:login:global', limit: 30, windowMs: 60_000 })
     requireJsonContentType(request)
     const raw = await readBoundedJsonBody(request, 16_384)
     const parsed = loginSchema.safeParse(raw)
@@ -34,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
       email: parsed.data.email,
       password: parsed.data.password,
       userAgent: request.headers.get('user-agent'),
-      ip: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+      ip: clientIp === 'unknown' ? null : clientIp,
     })
 
     return jsonNoStore(

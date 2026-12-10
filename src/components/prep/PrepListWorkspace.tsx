@@ -316,6 +316,7 @@ export function PrepListWorkspace({
                     资料归属范围
                   </label>
                   <select
+                    aria-label="资料归属范围"
                     value={scope}
                     onChange={(e) => setScope(e.target.value as typeof scope)}
                     className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
@@ -331,6 +332,7 @@ export function PrepListWorkspace({
                     资料类型
                   </label>
                   <select
+                    aria-label="资料类型"
                     value={kind}
                     onChange={(e) => setKind(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
@@ -350,6 +352,7 @@ export function PrepListWorkspace({
                     关联投递岗位
                   </label>
                   <select
+                    aria-label="关联投递岗位"
                     required
                     value={applicationId}
                     onChange={(e) => setApplicationId(e.target.value)}
@@ -374,6 +377,7 @@ export function PrepListWorkspace({
                     关联目标公司
                   </label>
                   <select
+                    aria-label="关联目标公司"
                     required
                     value={companyId}
                     onChange={(e) => setCompanyId(e.target.value)}

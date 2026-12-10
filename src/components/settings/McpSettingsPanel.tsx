@@ -177,6 +177,7 @@ export function McpSettingsPanel(props: {
             className="min-w-52 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
           />
           <select
+            aria-label="静态接入密钥权限范围"
             value={patMode}
             onChange={(e) => setPatMode(e.target.value as 'read' | 'readwrite')}
             className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"

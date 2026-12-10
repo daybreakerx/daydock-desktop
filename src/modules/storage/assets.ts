@@ -73,7 +73,7 @@ function maxBytesForCategory(category: AssetCategory): number {
   }
 }
 
-function validateDeclaredMime(category: AssetCategory, mimeType: string): void {
+export function validateDeclaredMime(category: AssetCategory, mimeType: string): void {
   const normalized = mimeType.trim().toLowerCase()
   if (BLOCKED_MIME_TYPES.has(normalized)) {
     throw new AppError(400, 'DISALLOWED_MIME_TYPE', `MIME type is forbidden for security reasons: ${normalized}`)
@@ -111,7 +111,7 @@ function validateDeclaredMime(category: AssetCategory, mimeType: string): void {
   }
 }
 
-function resolveExtension(originalName: string, mimeType: string): string {
+export function resolveExtension(originalName: string, mimeType: string): string {
   const fromName = path.extname(originalName).replace(/^\./, '').toLowerCase()
   if (/^[a-z0-9]{1,10}$/.test(fromName) && fromName !== 'svg' && fromName !== 'html' && fromName !== 'htm') {
     return fromName
@@ -149,7 +149,7 @@ function looksLikeSvgOrHtml(head: Uint8Array): boolean {
   )
 }
 
-async function verifyMagicBytes(
+export async function verifyMagicBytes(
   category: AssetCategory,
   declaredMime: string,
   headBytes: Uint8Array,
@@ -213,6 +213,11 @@ async function verifyMagicBytes(
       throw new AppError(400, 'MAGIC_BYTES_MISMATCH', `Binary file (${detected.mime}) disguised as text`)
     }
     return normalizedDeclared
+  }
+
+  const isPdfHeader = Buffer.from(headBytes.subarray(0, 5)).toString('ascii') === '%PDF-'
+  if (normalizedDeclared === 'application/pdf' && isPdfHeader) {
+    return 'application/pdf'
   }
 
   if (detected && (ALLOWED_PDF_MIMES.has(detected.mime) || ALLOWED_IMAGE_MIMES.has(detected.mime))) {
