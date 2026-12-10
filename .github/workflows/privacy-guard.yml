@@ -1,0 +1,27 @@
+name: Privacy Guard
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: privacy-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Privacy & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run zero-dependency privacy guard
+        run: node scripts/privacy-guard.mjs --all

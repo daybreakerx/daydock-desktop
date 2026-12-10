@@ -47,7 +47,8 @@ scripts/
 ├── pre-commit               # 提交前扫描 staged 改动与禁止入库路径
 └── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
 .github/workflows/
-├── ci.yml                   # main/PR 日常质量门禁（不打 Release）
+├── ci.yml                   # main/PR 代码质量门禁（纯文档改动跳过重构建，不打 Release）
+├── privacy-guard.yml        # main/PR 全量零依赖隐私与密钥门禁（含纯文档改动）
 └── release.yml              # v*.*.* tag / 手动触发三平台构建与 Draft Release
 src/
 ├── config/                  # 环境变量校验与本地数据目录解析
@@ -189,7 +190,7 @@ pnpm desktop:pack
   - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`audit`、`storage/{keys,assets}.ts`、`mcp/{registry,idempotency}.ts`）、`src/lib/*` 及通用工作台页面/组件；含环境差异的共享文件（如 `mcp/resources.ts`、`api/assets/[id]/stream`）同步核心逻辑时保留桌面端本地适配
 - **严禁跨仓同步的内容**：
   - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、OAuth 2.1、Remote HTTP MCP、计费配额、RLS 或生产域名引入本公开仓；
-  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`.githooks/`、`.gitattributes`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,install-git-hooks,mcp-stdio,privacy-guard,verify-runtime-bridge}.*`、`tests/privacy-guard.test.ts`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/release.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
+  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`.githooks/`、`.gitattributes`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,install-git-hooks,mcp-stdio,privacy-guard,verify-runtime-bridge}.*`、`tests/privacy-guard.test.ts`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/{ci,privacy-guard,release}.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
