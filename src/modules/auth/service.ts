@@ -8,7 +8,7 @@ import { AppError } from '@/lib/errors'
 import { recordAuditLog } from '@/modules/audit/service'
 import { ALL_WEB_SCOPES, type ActorContext } from './types'
 
-export const SESSION_COOKIE_NAME = 'ihub_session'
+export const SESSION_COOKIE_NAME = 'daydock_session'
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000
 
 export function hasScope(ctx: ActorContext, scope: string): boolean {

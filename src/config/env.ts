@@ -14,7 +14,7 @@ const envSchema = z
     AUTH_MODE: z.enum(['local-none', 'single-admin']).optional(),
     DB_DRIVER: z.enum(['pglite', 'postgres']).optional(),
     STORAGE_DRIVER: z.enum(['local', 'r2']).optional(),
-    IHUB_DATA_DIR: z.string().optional(),
+    DAYDOCK_DATA_DIR: z.string().optional(),
     DATABASE_URL: z.string().optional(),
     DATABASE_URL_UNPOOLED: z.string().optional(),
     R2_ENDPOINT: z.string().optional(),

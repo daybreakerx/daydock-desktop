@@ -13,7 +13,7 @@ const CORE_ROUTES = [
   { path: '/settings', heading: /工作台设置/i },
 ]
 
-test.describe('InterviewHub E2E & WCAG 2.2 AA Accessibility Gate', () => {
+test.describe('DayDock E2E & WCAG 2.2 AA Accessibility Gate', () => {
   test('renders all core routes cleanly with zero runtime errors and passes WCAG 2.2 AA axe checks', async ({
     page,
   }) => {
@@ -59,7 +59,7 @@ test.describe('InterviewHub E2E & WCAG 2.2 AA Accessibility Gate', () => {
 
     // Switch to Migration & Export tab
     await page.getByRole('tab', { name: '迁移与导出中心' }).click()
-    await expect(page.getByText('系统无损迁移包（.ihub.zip）')).toBeVisible()
+    await expect(page.getByText('系统无损迁移包（.daydock.zip）')).toBeVisible()
     await expect(page.getByText('人类可读个人资料归档')).toBeVisible()
     await expect(page.getByText('明文敏感数据安全提醒')).toBeVisible()
     await expect(page.getByText('包含原始面试录音文件')).toBeVisible()

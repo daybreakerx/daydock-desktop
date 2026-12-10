@@ -710,7 +710,7 @@ function buildArchiveEntries(
   // -------------------------------------------------------------------------
   const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '')
   const readmeContent = [
-    '# InterviewHub 个人面试资料归档',
+    '# DayDock 个人面试资料归档',
     '',
     '> ⚠️ **明文安全提醒**：本归档包内包含你的个人简历、面试笔记与求职记录，均为**未加密明文文件**。请勿上传至公开网盘或公共代码仓库，建议加密压缩或仅离线妥善保管。',
     '',
@@ -719,7 +719,7 @@ function buildArchiveEntries(
     `- **导出时间**：${new Date().toISOString()}`,
     `- **包含原始录音文件**：${options.includeRecordings ? '是' : `否（已跳过 ${excludedRecordings} 条音频原文件，逐字稿文本已保留）`}`,
     `- **包含高敏感 AI 背景笔记**：${options.includeSensitiveAiNotes ? '是' : `否（已排除 ${excludedSensitiveNotes} 条未对 Agent 公开或涉密类笔记）`}`,
-    `- **说明**：本压缩包面向人类直接阅读与长期离线留存，**不可用于系统无损导入**。如需在本地与云端间无损迁移，请使用设置页中的「系统无损迁移包（.ihub.zip）」。`,
+    `- **说明**：本压缩包面向人类直接阅读与长期离线留存，**不可用于系统无损导入**。如需在本地与云端间无损迁移，请使用设置页中的「系统无损迁移包（.daydock.zip）」。`,
     '',
     '## 目录结构',
     '',
@@ -743,7 +743,7 @@ function buildArchiveEntries(
   const binaryBytes = binaryRefs.reduce((acc, b) => acc + b.byteSize, 0)
 
   return {
-    filename: `InterviewHub-Archive-${dateTag}.zip`,
+    filename: `DayDock-Archive-${dateTag}.zip`,
     textEntries,
     binaryRefs,
     summary: {
@@ -822,7 +822,7 @@ export async function buildReadableArchivePlan(
 }
 
 /**
- * Streams a complete human-readable `InterviewHub-Archive-YYYYMMDD.zip`.
+ * Streams a complete human-readable `DayDock-Archive-YYYYMMDD.zip`.
  * Binary files (PDF/audio/images) use STORE (uncompressed); text/MD/HTML use DEFLATE level 6.
  */
 export async function createReadableArchiveStream(

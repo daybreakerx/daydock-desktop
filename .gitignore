@@ -20,8 +20,8 @@ next-env.d.ts
 
 # Local runtime data (PGlite DB, local file assets, locks, bridge)
 data/
-.ihub-data/
-*.ihub.zip
+.daydock-data/
+*.daydock.zip
 
 # Test & coverage outputs
 coverage/

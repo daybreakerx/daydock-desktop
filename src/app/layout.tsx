@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'InterviewHub — 个人面试归档与备考工作台',
+  title: 'DayDock — 个人面试归档与备考工作台',
   description: '资产自有、平台无关、AI 原生的个人面试归档与备考工作台',
 }
 

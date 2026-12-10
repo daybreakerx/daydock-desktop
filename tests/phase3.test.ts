@@ -67,7 +67,7 @@ import { completeAssetUpload, presignAssetUpload } from '@/modules/storage/asset
 
 const tempDirs: string[] = []
 const TEST_ENV_KEYS = [
-  'IHUB_DATA_DIR',
+  'DAYDOCK_DATA_DIR',
   'DB_DRIVER',
   'STORAGE_DRIVER',
   'RUNTIME_MODE',
@@ -83,14 +83,14 @@ interface TestContext {
 }
 
 async function createTempDir(prefix: string): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `ihub-phase3-${prefix}-`))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `daydock-phase3-${prefix}-`))
   tempDirs.push(dir)
   return dir
 }
 
 async function setupTestContext(prefix: string): Promise<TestContext> {
   const dataDir = await createTempDir(prefix)
-  process.env.IHUB_DATA_DIR = dataDir
+  process.env.DAYDOCK_DATA_DIR = dataDir
   process.env.DB_DRIVER = 'pglite'
   process.env.STORAGE_DRIVER = 'local'
   process.env.RUNTIME_MODE = 'local'
@@ -1420,7 +1420,7 @@ describe('Phase 3 — On-demand PDF MCP resources', () => {
     })
 
     const listed = await listResumePdfResources(db, actor)
-    const masterUri = `interviewhub://resumes/${resume.id}/pdf`
+    const masterUri = `daydock://resumes/${resume.id}/pdf`
     expect(listed).toContainEqual({
       uri: masterUri,
       name: 'Alex Chen Master PDF (PDF)',
@@ -1442,7 +1442,7 @@ describe('Phase 3 — On-demand PDF MCP resources', () => {
     expect(masterBytes.equals(pdfBytes)).toBe(true)
     expect(sha256Hex(masterBytes)).toBe(asset.sha256)
 
-    const snapshotUri = `interviewhub://snapshots/${snapshot.id}/pdf`
+    const snapshotUri = `daydock://snapshots/${snapshot.id}/pdf`
     const snapshotResource = await readRegisteredMcpResource(
       db,
       actor,
@@ -1486,7 +1486,7 @@ describe('Phase 3 — On-demand PDF MCP resources', () => {
       readRegisteredMcpResource(
         db,
         actor,
-        `interviewhub://resumes/${resume.id}/pdf`,
+        `daydock://resumes/${resume.id}/pdf`,
         storage,
       ),
       404,
@@ -1496,7 +1496,7 @@ describe('Phase 3 — On-demand PDF MCP resources', () => {
       readRegisteredMcpResource(
         db,
         actor,
-        `interviewhub://snapshots/${snapshot.id}/pdf`,
+        `daydock://snapshots/${snapshot.id}/pdf`,
         storage,
       ),
       404,
@@ -1539,8 +1539,8 @@ describe('Phase 3 — On-demand PDF MCP resources', () => {
       applicationId,
       { sourceResumeId: resume.id },
     )
-    const masterUri = `interviewhub://resumes/${resume.id}/pdf`
-    const snapshotUri = `interviewhub://snapshots/${snapshot.id}/pdf`
+    const masterUri = `daydock://resumes/${resume.id}/pdf`
+    const snapshotUri = `daydock://snapshots/${snapshot.id}/pdf`
 
     expect(await listResumePdfResources(db, otherActor)).toEqual([])
     await expectAppError(
@@ -1602,7 +1602,7 @@ describe('Phase 3 — Local stdio ingest path security', () => {
 
     await expectAppError(
       ingestLocalFileForLocalMcp(db, storage, actor, {
-        filePath: path.join(os.tmpdir(), 'ihub-phase3-synthetic.wav'),
+        filePath: path.join(os.tmpdir(), 'daydock-phase3-synthetic.wav'),
         category: 'recording',
       }),
       403,
@@ -1656,7 +1656,7 @@ describe('Phase 3 — Local stdio ingest path security', () => {
     }
   })
 
-  it('5c. enforces allowlist containment, blocks IHUB_DATA_DIR, and rejects magic-byte disguises', async () => {
+  it('5c. enforces allowlist containment, blocks DAYDOCK_DATA_DIR, and rejects magic-byte disguises', async () => {
     const { db, storage, dataDir } = await setupTestContext('ingest-allowlist')
     const actor = await createUserAndActor(db, {
       displayName: 'Allowlist Owner',

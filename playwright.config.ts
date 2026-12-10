@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 
 const e2ePort = Number(process.env.E2E_PORT ?? 3105)
 const baseURL = `http://127.0.0.1:${e2ePort}`
-const e2eDataDir = path.join(os.tmpdir(), `ihub-e2e-${process.pid}`)
+const e2eDataDir = path.join(os.tmpdir(), `daydock-e2e-${process.pid}`)
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -31,7 +31,7 @@ export default defineConfig({
       AUTH_MODE: 'local-none',
       DB_DRIVER: 'pglite',
       STORAGE_DRIVER: 'local',
-      IHUB_DATA_DIR: e2eDataDir,
+      DAYDOCK_DATA_DIR: e2eDataDir,
     },
   },
 })

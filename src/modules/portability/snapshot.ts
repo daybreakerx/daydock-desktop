@@ -465,7 +465,7 @@ export function validateSnapshotIntegrity(
     throw new AppError(
       400,
       'METADATA_ONLY_NOT_RESTORABLE',
-      'Metadata-only backups cannot be imported directly; export a full .ihub.zip package to restore.',
+      'Metadata-only backups cannot be imported directly; export a full .daydock.zip package to restore.',
     )
   }
 
@@ -1110,7 +1110,7 @@ export async function exportSystemSnapshot(
 }
 
 /**
- * Streaming `.ihub.zip` archive generator for HTTP downloads.
+ * Streaming `.daydock.zip` archive generator for HTTP downloads.
  * Reads binary assets sequentially one-by-one into `archiver` (never pre-buffering all blobs in RAM).
  */
 export async function createSystemSnapshotStream(
@@ -1208,11 +1208,11 @@ export async function createSystemSnapshotStream(
   })()
 
   const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  const suffix = options.metadataOnly ? 'metadata-only.ihub.zip' : 'ihub.zip'
+  const suffix = options.metadataOnly ? 'metadata-only.daydock.zip' : 'daydock.zip'
   return {
     stream: webStream,
     manifest,
-    filename: `InterviewHub-Backup-${dateTag}.${suffix}`,
+    filename: `DayDock-Backup-${dateTag}.${suffix}`,
   }
 }
 
@@ -2555,7 +2555,7 @@ function safeUnpackZipBytes(zipBytes: Uint8Array): Record<string, Uint8Array> {
     unzipper.push(zipBytes, true)
   } catch {
     if (!unpackError) {
-      throw new AppError(400, 'INVALID_ARCHIVE', 'Failed to unpack .ihub.zip archive')
+      throw new AppError(400, 'INVALID_ARCHIVE', 'Failed to unpack .daydock.zip archive')
     }
   }
 

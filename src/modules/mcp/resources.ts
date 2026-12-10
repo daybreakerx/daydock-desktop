@@ -13,8 +13,8 @@ export interface McpResourceBlobResult {
   blob: string
 }
 
-const RESUME_PDF_URI_RE = /^interviewhub:\/\/resumes\/([0-9a-f-]{36})\/pdf$/i
-const SNAPSHOT_PDF_URI_RE = /^interviewhub:\/\/snapshots\/([0-9a-f-]{36})\/pdf$/i
+const RESUME_PDF_URI_RE = /^daydock:\/\/resumes\/([0-9a-f-]{36})\/pdf$/i
+const SNAPSHOT_PDF_URI_RE = /^daydock:\/\/snapshots\/([0-9a-f-]{36})\/pdf$/i
 
 // Cap synchronous HTTP/cloud MCP resource blobs to ~3 MB binary (~4 MB base64 JSON)
 // to stay safely under Vercel Serverless 4.5 MB synchronous response body limits.
@@ -60,7 +60,7 @@ export async function listResumePdfResources(
   return page.items
     .filter((item) => Boolean(item.pdfAssetId))
     .map((item) => ({
-      uri: `interviewhub://resumes/${item.id}/pdf`,
+      uri: `daydock://resumes/${item.id}/pdf`,
       name: `${item.title} (PDF)`,
       description: `Uploaded master PDF resume (${item.extractionStatus ?? 'unknown'})`,
       mimeType: 'application/pdf',
@@ -97,7 +97,7 @@ export async function readRegisteredMcpResource(
     }
     const blob = await readPdfAssetAsBase64(storage, asset.storageKey, maxResourceBytes)
     return {
-      uri: `interviewhub://resumes/${resume.id}/pdf`,
+      uri: `daydock://resumes/${resume.id}/pdf`,
       mimeType: 'application/pdf',
       blob,
     }
@@ -121,11 +121,11 @@ export async function readRegisteredMcpResource(
     }
     const blob = await readPdfAssetAsBase64(storage, asset.storageKey, maxResourceBytes)
     return {
-      uri: `interviewhub://snapshots/${snapshot.id}/pdf`,
+      uri: `daydock://snapshots/${snapshot.id}/pdf`,
       mimeType: 'application/pdf',
       blob,
     }
   }
 
-  throw new AppError(404, 'RESOURCE_NOT_FOUND', `Unknown InterviewHub MCP resource URI: ${uri}`)
+  throw new AppError(404, 'RESOURCE_NOT_FOUND', `Unknown DayDock MCP resource URI: ${uri}`)
 }

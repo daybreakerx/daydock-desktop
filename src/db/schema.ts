@@ -18,7 +18,7 @@ import {
 
 // ============================================================================
 // 1. Identity, Auth, Sessions, MCP PATs, OAuth 2.1, Idempotency & Audit
-//    (All tables in this section are strictly excluded from .ihub.zip exports)
+//    (All tables in this section are strictly excluded from .daydock.zip exports)
 // ============================================================================
 
 export const users = pgTable(

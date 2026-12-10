@@ -9,8 +9,8 @@ function sanitizeNextPath(raw: string | undefined): string {
     return '/dashboard'
   }
   try {
-    const resolved = new URL(raw, 'https://ihub.invalid')
-    if (resolved.origin !== 'https://ihub.invalid') {
+    const resolved = new URL(raw, 'https://daydock.invalid')
+    if (resolved.origin !== 'https://daydock.invalid') {
       return '/dashboard'
     }
     return `${resolved.pathname}${resolved.search}${resolved.hash}`
@@ -39,7 +39,7 @@ export default async function LoginPage({
           <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--text-primary)] text-xs font-bold text-[var(--bg-surface)]">
             IH
           </div>
-          <h1 className="text-lg font-semibold tracking-tight">登录 InterviewHub</h1>
+          <h1 className="text-lg font-semibold tracking-tight">登录 DayDock</h1>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
             个人私有云端工作台，仅限账户所有者访问。
           </p>

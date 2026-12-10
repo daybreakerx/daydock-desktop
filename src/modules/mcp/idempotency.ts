@@ -7,7 +7,7 @@ import { AppError } from '@/lib/errors'
 import type { ActorContext } from '@/modules/auth/types'
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
-const IN_FLIGHT_SENTINEL = '__ihub_in_progress__'
+const IN_FLIGHT_SENTINEL = '__daydock_in_progress__'
 
 function stableStringify(value: unknown): string {
   if (Array.isArray(value)) {

@@ -1,8 +1,8 @@
-# InterviewHub
+# DayDock
 
 一个开源、数据资产完全自主、AI 原生（**MCP 优先**）的个人面试归档与备考工作台。
 
-InterviewHub 将求职与面试全生命周期沉淀在同一座结构化工作台中——公司、投递岗位、岗位 JD、状态流转、不可变投递简历快照、沟通记录、笔试测评、多轮面试复盘、面试原始录音与逐字稿、AI 备考资料以及跨公司全局面试题库——既支持现代化的 Web 界面日常管理，也能通过 **Model Context Protocol（MCP）** 让本地与云端 AI Agent 直接检索上下文、生成针对性备考资料并沉淀面经题库。
+DayDock 将求职与面试全生命周期沉淀在同一座结构化工作台中——公司、投递岗位、岗位 JD、状态流转、不可变投递简历快照、沟通记录、笔试测评、多轮面试复盘、面试原始录音与逐字稿、AI 备考资料以及跨公司全局面试题库——既支持现代化的 Web 界面日常管理，也能通过 **Model Context Protocol（MCP）** 让本地与云端 AI Agent 直接检索上下文、生成针对性备考资料并沉淀面经题库。
 
 ---
 
@@ -10,7 +10,7 @@ InterviewHub 将求职与面试全生命周期沉淀在同一座结构化工作�
 
 - **单代码库双运行模式**：
   - **本地开源模式（零 Docker）**：内置 **PGlite（PostgreSQL 16）** 嵌入式数据库 + 本地文件存储 + **本地 `stdio` MCP（`pnpm mcp:stdio`）**，通过跨进程文件锁与本地桥接与 Web 服务无缝协同。
-  - **个人云端模式**：**Vercel Serverless + Neon Postgres + Cloudflare R2** + **Remote Stateless Streamable HTTP MCP（`/api/mcp`）**，同时支持 **静态 Bearer PAT（`ihub_ak_...`）** 与 **OAuth 2.1 + PKCE（`S256`）（`ihub_oat_...`）**（完整实现 RFC 9728 / RFC 8414 / RFC 7591，可直接接入 Gemini Web 等网页端 MCP 连接器）。
+  - **个人云端模式**：**Vercel Serverless + Neon Postgres + Cloudflare R2** + **Remote Stateless Streamable HTTP MCP（`/api/mcp`）**，同时支持 **静态 Bearer PAT（`daydock_ak_...`）** 与 **OAuth 2.1 + PKCE（`S256`）（`daydock_oat_...`）**（完整实现 RFC 9728 / RFC 8414 / RFC 7591，可直接接入 Gemini Web 等网页端 MCP 连接器）。
 - **简历中心与不可变投递快照**：
   - 零脚本 Markdown 简历解析器 + 声明式主题预设 + `css-tree` AST 安全净化 Scoped CSS + 左编右看 A4 实时画布（深色模式下纸张画布锁定纯白）+ 离线自包含 CSP-hardened HTML / 浏览器打印 A4 PDF 导出。
   - 支持直接上传自备 PDF 简历，自动通过 `unpdf` 提取文本并做质量分级（`ok | low_text_warning | empty_or_scanned | failed`），同时支持人工校对覆盖 AI 读取文本。
@@ -21,10 +21,10 @@ InterviewHub 将求职与面试全生命周期沉淀在同一座结构化工作�
 - **备考资料、全局面试题库与完整 MCP 生态**：
   - 支持岗位级、公司级、通用级备考资料，内置浮动目录沉浸阅读器与修订历史留痕。
   - 全局面试题库支持折叠答案刷题模式、掌握度追踪，以及基于 PostgreSQL 16 `UNIQUE NULLS NOT DISTINCT` 的跨公司出现溯源防重统计。
-  - 统一 Tool Registry 提供 30 个业务工具、本地白名单 `ingest_local_file` 以及按需 PDF MCP Resources（`interviewhub://resumes/{id}/pdf`、`interviewhub://snapshots/{id}/pdf`）。
+  - 统一 Tool Registry 提供 30 个业务工具、本地白名单 `ingest_local_file` 以及按需 PDF MCP Resources（`daydock://resumes/{id}/pdf`、`daydock://snapshots/{id}/pdf`）。
 - **真正的数据主权：双模式导入导出**：
-  - **系统无损迁移包（`.ihub.zip`）**：单 `REPEATABLE READ` 只读事务抓取全部 19 张业务表（严格排除会话、PAT 与 OAuth 令牌），自动完成 Owner ID 跨环境重映射；支持 S3/本地 `Range` ZIP/ZIP64 预检、断点续传、显式冲突决策（绝不静默按时间覆盖）以及云端大包在 Chromium 下的 `fflate` + `showSaveFilePicker` 浏览器直拉流式写盘。
-  - **人类可读个人归档（`InterviewHub-Archive-YYYYMMDD.zip`）**：生成结构清晰的中文目录树（含 Markdown、离线自包含 HTML 与 PDF 原件），明示明文敏感数据提醒，并提供「包含原始录音」与「包含高敏感 AI 背景笔记」两项独立勾选开关。
+  - **系统无损迁移包（`.daydock.zip`）**：单 `REPEATABLE READ` 只读事务抓取全部 19 张业务表（严格排除会话、PAT 与 OAuth 令牌），自动完成 Owner ID 跨环境重映射；支持 S3/本地 `Range` ZIP/ZIP64 预检、断点续传、显式冲突决策（绝不静默按时间覆盖）以及云端大包在 Chromium 下的 `fflate` + `showSaveFilePicker` 浏览器直拉流式写盘。
+  - **人类可读个人归档（`DayDock-Archive-YYYYMMDD.zip`）**：生成结构清晰的中文目录树（含 Markdown、离线自包含 HTML 与 PDF 原件），明示明文敏感数据提醒，并提供「包含原始录音」与「包含高敏感 AI 背景笔记」两项独立勾选开关。
 - **多账户就绪与无障碍标准**：
   - 全链路 `ActorContext` 租户隔离、组合外键 `(user_id, id)`、脱敏结构化审计日志与分层限流，并内置 `@axe-core/playwright` WCAG 2.2 AA 自动化无障碍检查。
 
@@ -44,7 +44,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-启动后访问 `http://localhost:3000` 即可直接进入本地工作台（`AUTH_MODE=local-none` 无需登录，数据默认保存在 `IHUB_DATA_DIR`）。
+启动后访问 `http://localhost:3000` 即可直接进入本地工作台（`AUTH_MODE=local-none` 无需登录，数据默认保存在 `DAYDOCK_DATA_DIR`）。
 
 ### 2. 接入本地 MCP（`stdio`）
 
@@ -53,10 +53,10 @@ pnpm dev
 ```json
 {
   "mcpServers": {
-    "interviewhub": {
+    "daydock": {
       "command": "pnpm",
       "args": ["mcp:stdio"],
-      "cwd": "/你的本机绝对路径/InterviewHub"
+      "cwd": "/你的本机绝对路径/DayDock"
     }
   }
 }
@@ -92,7 +92,7 @@ pnpm dev
 
 在工作台「设置 → 迁移与导出中心」（`/settings?tab=export`）中清晰区分两种导出定位：
 
-| 对比项 | 系统无损迁移包（`.ihub.zip`） | 人类可读个人归档（`InterviewHub-Archive-YYYYMMDD.zip`） |
+| 对比项 | 系统无损迁移包（`.daydock.zip`） | 人类可读个人归档（`DayDock-Archive-YYYYMMDD.zip`） |
 | :--- | :--- | :--- |
 | **核心用途** | 本地开源模式 ↔ 云端个人模式完整无损迁入/迁出 | 脱离软件直接阅读、打印与长期离线留存 |
 | **是否可导回系统** | 是（支持跨账户 Owner ID 重映射、冲突逐项决策与断点重试） | 否 |

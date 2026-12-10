@@ -57,7 +57,7 @@ export function AppShell({ children, runtimeMode, displayName, authMode }: AppSh
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--text-primary)] text-xs font-bold text-[var(--bg-surface)]">
               IH
             </span>
-            <span className="text-sm">InterviewHub</span>
+            <span className="text-sm">DayDock</span>
           </Link>
           <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
             {runtimeMode === 'local' ? 'Local' : 'Cloud'}
@@ -116,7 +116,7 @@ export function AppShell({ children, runtimeMode, displayName, authMode }: AppSh
           />
           <aside className="relative z-10 flex w-64 flex-col bg-[var(--bg-surface)] shadow-xl">
             <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-              <span className="text-sm font-semibold">InterviewHub</span>
+              <span className="text-sm font-semibold">DayDock</span>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}

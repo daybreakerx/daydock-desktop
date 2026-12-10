@@ -17,7 +17,7 @@ import {
   readRegisteredMcpResource,
   type McpResourceBlobResult,
 } from '@/modules/mcp/resources'
-import { createInterviewHubMcpServer } from '@/modules/mcp/server'
+import { createDayDockMcpServer } from '@/modules/mcp/server'
 import { getStorageAdapter } from '@/modules/storage'
 
 function sleep(ms: number): Promise<void> {
@@ -227,7 +227,7 @@ async function main() {
     env.AUTH_MODE === 'local-none' &&
     env.LOCAL_INGEST_ALLOWED_DIRS_LIST.length > 0
 
-  const server = createInterviewHubMcpServer(executeLocalToolCall, {
+  const server = createDayDockMcpServer(executeLocalToolCall, {
     includeLocalIngestTool,
     listResumeResources: executeLocalListResources,
     readResource: executeLocalReadResource,
@@ -237,6 +237,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[InterviewHub][mcp-stdio] Fatal error:', err)
+  console.error('[DayDock][mcp-stdio] Fatal error:', err)
   process.exit(1)
 })

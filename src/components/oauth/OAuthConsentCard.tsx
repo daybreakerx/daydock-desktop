@@ -71,7 +71,7 @@ export function OAuthConsentCard(props: OAuthConsentCardProps) {
         <div>
           <h1 className="text-base font-semibold">授权外部 AI 客户端接入</h1>
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-            应用 <strong className="text-[var(--text-primary)]">{props.clientName}</strong> 请求通过 OAuth 2.1 访问你的 InterviewHub MCP 服务。
+            应用 <strong className="text-[var(--text-primary)]">{props.clientName}</strong> 请求通过 OAuth 2.1 访问你的 DayDock MCP 服务。
           </p>
         </div>
       </div>

@@ -29,9 +29,9 @@ interface ManagedDbState {
 }
 
 declare global {
-  var __ihubDbPromise: Promise<ManagedDbState> | undefined
-  var __ihubDbClosingPromise: Promise<void> | undefined
-  var __ihubDbShutdownRegistered: boolean | undefined
+  var __daydockDbPromise: Promise<ManagedDbState> | undefined
+  var __daydockDbClosingPromise: Promise<void> | undefined
+  var __daydockDbShutdownRegistered: boolean | undefined
 }
 
 export function getMigrationsFolder(): string {
@@ -139,8 +139,8 @@ export async function createStandalonePgliteConnection(options: {
 }
 
 function registerProcessShutdownHooks(): void {
-  if (globalThis.__ihubDbShutdownRegistered) return
-  globalThis.__ihubDbShutdownRegistered = true
+  if (globalThis.__daydockDbShutdownRegistered) return
+  globalThis.__daydockDbShutdownRegistered = true
 
   const shutdown = () => {
     void closeDb()
@@ -172,15 +172,15 @@ function resolveWebListenPort(): number {
 }
 
 export async function getManagedDbState(): Promise<ManagedDbState> {
-  if (globalThis.__ihubDbClosingPromise) {
-    await globalThis.__ihubDbClosingPromise
+  if (globalThis.__daydockDbClosingPromise) {
+    await globalThis.__daydockDbClosingPromise
   }
 
-  if (!globalThis.__ihubDbPromise) {
+  if (!globalThis.__daydockDbPromise) {
     registerProcessShutdownHooks()
     const env = readAppEnv()
 
-    globalThis.__ihubDbPromise = (async () => {
+    globalThis.__daydockDbPromise = (async () => {
       if (env.DB_DRIVER === 'postgres') {
         return initPostgresState()
       }
@@ -190,12 +190,12 @@ export async function getManagedDbState(): Promise<ManagedDbState> {
         publishBridgePort: shouldPublishBridge ? resolveWebListenPort() : undefined,
       })
     })().catch((err) => {
-      globalThis.__ihubDbPromise = undefined
+      globalThis.__daydockDbPromise = undefined
       throw err
     })
   }
 
-  return globalThis.__ihubDbPromise
+  return globalThis.__daydockDbPromise
 }
 
 export async function getDb(): Promise<AppDb> {
@@ -209,27 +209,27 @@ export async function getActiveRuntimeBridge(): Promise<RuntimeBridgeInfo | null
 }
 
 export async function closeDb(): Promise<void> {
-  if (globalThis.__ihubDbClosingPromise) {
-    return globalThis.__ihubDbClosingPromise
+  if (globalThis.__daydockDbClosingPromise) {
+    return globalThis.__daydockDbClosingPromise
   }
-  const pending = globalThis.__ihubDbPromise
+  const pending = globalThis.__daydockDbPromise
   if (!pending) return
 
-  globalThis.__ihubDbClosingPromise = (async () => {
+  globalThis.__daydockDbClosingPromise = (async () => {
     try {
       const state = await pending
       await state.close()
     } catch {
       // ignore errors during shutdown
     } finally {
-      if (globalThis.__ihubDbPromise === pending) {
-        globalThis.__ihubDbPromise = undefined
+      if (globalThis.__daydockDbPromise === pending) {
+        globalThis.__daydockDbPromise = undefined
       }
-      globalThis.__ihubDbClosingPromise = undefined
+      globalThis.__daydockDbClosingPromise = undefined
     }
   })()
 
-  return globalThis.__ihubDbClosingPromise
+  return globalThis.__daydockDbClosingPromise
 }
 
 export async function withEphemeralPgliteDb<T>(

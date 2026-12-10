@@ -84,7 +84,7 @@ import {
 const tempDirs: string[] = []
 
 const TEST_ENV_KEYS = [
-  'IHUB_DATA_DIR',
+  'DAYDOCK_DATA_DIR',
   'DB_DRIVER',
   'STORAGE_DRIVER',
   'RUNTIME_MODE',
@@ -96,7 +96,7 @@ const TEST_ENV_KEYS = [
   'LOCAL_INGEST_ALLOWED_DIRS',
   'MCP_ALLOWED_ORIGINS',
   'EXPORT_CLIENT_STREAM_THRESHOLD_MB',
-  'IHUB_ENABLE_TEST_RATE_LIMIT',
+  'DAYDOCK_ENABLE_TEST_RATE_LIMIT',
 ] as const
 
 const BUSINESS_TABLES = [
@@ -125,7 +125,7 @@ const SEED_TIME = new Date('2025-02-03T04:05:06.000Z')
 const SEED_TIME_LATER = new Date('2025-02-04T04:05:06.000Z')
 
 async function createTempDir(prefix: string): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `ihub-phase4-${prefix}-`))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `daydock-phase4-${prefix}-`))
   tempDirs.push(dir)
   return dir
 }
@@ -134,7 +134,7 @@ function configureTestEnv(
   dataDir: string,
   overrides: Record<string, string | undefined> = {},
 ): void {
-  process.env.IHUB_DATA_DIR = dataDir
+  process.env.DAYDOCK_DATA_DIR = dataDir
   process.env.DB_DRIVER = 'pglite'
   process.env.STORAGE_DRIVER = 'local'
   process.env.RUNTIME_MODE = 'local'
@@ -146,7 +146,7 @@ function configureTestEnv(
   delete process.env.LOCAL_INGEST_ALLOWED_DIRS
   delete process.env.MCP_ALLOWED_ORIGINS
   delete process.env.EXPORT_CLIENT_STREAM_THRESHOLD_MB
-  delete process.env.IHUB_ENABLE_TEST_RATE_LIMIT
+  delete process.env.DAYDOCK_ENABLE_TEST_RATE_LIMIT
 
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key]
@@ -1098,7 +1098,7 @@ describe('Phase 4 — Lossless 19-table portability', () => {
         name: 'Synthetic Secret PAT',
         scopes: ['mcp:read', 'mcp:write'],
       })
-      const oauthClientId = `ihub_oc_phase4_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+      const oauthClientId = `daydock_oc_phase4_${randomUUID().replace(/-/g, '').slice(0, 12)}`
       await sourceConn.db.insert(oauthClients).values({
         id: randomUUID(),
         userId: sourceOwner.userId,
@@ -1172,7 +1172,7 @@ describe('Phase 4 — Lossless 19-table portability', () => {
         {
           byteSize: zipBytes.byteLength,
           mode: 'replace',
-          filename: 'phase4-full-roundtrip.ihub.zip',
+          filename: 'phase4-full-roundtrip.daydock.zip',
         },
       )
       expect(upload.method).toBe('PUT')
@@ -2600,7 +2600,7 @@ describe('Phase 4 — Audit logs and tenant isolation', () => {
         metaJson: {
           password: 'synthetic-password',
           accessToken: 'synthetic-token',
-          cookie: 'ihub_session=synthetic-cookie',
+          cookie: 'daydock_session=synthetic-cookie',
           presignedUrl: 'https://example.test/upload?signature=synthetic',
           markdownContent: '# synthetic secret markdown',
           safeField: 'keep-visible',
@@ -2869,7 +2869,7 @@ describe('Phase 4 — Admin password change', () => {
 
 describe('Phase 4 — Rate limiting', () => {
   it('16. throws 429 RATE_LIMITED once the configured limit is exceeded under test mode', async () => {
-    process.env.IHUB_ENABLE_TEST_RATE_LIMIT = '1'
+    process.env.DAYDOCK_ENABLE_TEST_RATE_LIMIT = '1'
     resetRateLimitBucketsForTest()
     const key = `phase4-rate-limit-${randomUUID()}`
     try {
@@ -2883,7 +2883,7 @@ describe('Phase 4 — Rate limiting', () => {
         'RATE_LIMITED',
       )
     } finally {
-      delete process.env.IHUB_ENABLE_TEST_RATE_LIMIT
+      delete process.env.DAYDOCK_ENABLE_TEST_RATE_LIMIT
       resetRateLimitBucketsForTest()
     }
   })
@@ -2972,7 +2972,7 @@ describe('Phase 4 — HTTP route handler smoke tests', () => {
           body: JSON.stringify({
             byteSize: 2048,
             mode: 'merge',
-            filename: 'phase4-route.ihub.zip',
+            filename: 'phase4-route.daydock.zip',
           }),
         }),
       )
@@ -2993,7 +2993,7 @@ describe('Phase 4 — HTTP route handler smoke tests', () => {
       expect(createBody.session.status).toBe('preflight')
       expect(createBody.session.mode).toBe('merge')
       expect(createBody.session.progressJson.filename).toBe(
-        'phase4-route.ihub.zip',
+        'phase4-route.daydock.zip',
       )
       expect(createBody.upload.method).toBe('PUT')
       expect(createBody.upload.url).toContain('/api/assets/local-upload')
@@ -3137,7 +3137,7 @@ describe('Phase 4 — HTTP route handler smoke tests', () => {
         preflightImportSession(dstConn.db, dstStorage, dstMember, foreignSession.id),
       ).rejects.toMatchObject({ status: 409, code: 'CROSS_TENANT_ID_CONFLICT' })
 
-      // Disguised SVG payload inside .ihub.zip -> rejected by magic-byte check
+      // Disguised SVG payload inside .daydock.zip -> rejected by magic-byte check
       const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>', 'utf8')
       const svgId = randomUUID()
       const svgSha = sha256Hex(svgBytes)

@@ -29,7 +29,7 @@ async function callStdioTool(
     args: [path.resolve('node_modules/tsx/dist/cli.mjs'), 'scripts/mcp-stdio.ts'],
     env: {
       ...process.env,
-      IHUB_DATA_DIR: dataDir,
+      DAYDOCK_DATA_DIR: dataDir,
       RUNTIME_MODE: 'local',
       AUTH_MODE: 'local-none',
       DB_DRIVER: 'pglite',
@@ -53,7 +53,7 @@ async function callStdioTool(
 }
 
 async function main() {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ihub-bridge-spike-'))
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'daydock-bridge-spike-'))
   const port = 3457
   let webProc: ChildProcess | null = null
 
@@ -75,7 +75,7 @@ async function main() {
           ...process.env,
           PORT: String(port),
           APP_URL: `http://127.0.0.1:${port}`,
-          IHUB_DATA_DIR: dataDir,
+          DAYDOCK_DATA_DIR: dataDir,
           RUNTIME_MODE: 'local',
           AUTH_MODE: 'local-none',
           DB_DRIVER: 'pglite',
@@ -95,8 +95,8 @@ async function main() {
     console.info('[spike]    /.well-known/oauth-protected-resource:', wellKnown)
 
     const dashboardHtml = await (await fetch(`http://127.0.0.1:${port}/dashboard`)).text()
-    if (!dashboardHtml.includes('InterviewHub')) {
-      throw new Error('Dashboard SSR response missing InterviewHub shell')
+    if (!dashboardHtml.includes('DayDock')) {
+      throw new Error('Dashboard SSR response missing DayDock shell')
     }
     console.info('[spike]    /dashboard SSR verified (200 OK)')
 

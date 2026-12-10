@@ -7,7 +7,7 @@
 
 ## 背景
 
-InterviewHub 需要在同一份 TypeScript 代码库下无缝支持两种运行模式：
+DayDock 需要在同一份 TypeScript 代码库下无缝支持两种运行模式：
 
 1. **本地开源模式**（Windows / macOS / Linux，零 Docker）：嵌入式数据库 + 本地文件系统存储 + 本地 `stdio` MCP 服务。
 2. **个人云端模式**（Vercel Serverless + Neon Postgres + Cloudflare R2）：远程 HTTP MCP 服务，同时支持桌面/CLI 客户端（静态 Bearer PAT）与网页端连接器（如 Gemini Web，基于 OAuth 2.1 + PKCE `S256`）。
@@ -20,7 +20,7 @@ InterviewHub 需要在同一份 TypeScript 代码库下无缝支持两种运行�
 - 锁定 `@modelcontextprotocol/sdk` 至 **v1.32.x** 主线（与 Zod v4 及 `WebStandardStreamableHTTPServerTransport` 原生对齐）。
 - 远程端点 `/api/mcp` 运行于 **Stateless Streamable HTTP** 模式：
   - 每次 `POST /api/mcp` 独立实例化 `McpServer` 与 `WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`，并在 `finally` 中可靠释放。
-  - 未鉴权请求返回 `401`，并按 RFC 9728 携带 `WWW-Authenticate: Bearer realm="interviewhub-mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource"`。
+  - 未鉴权请求返回 `401`，并按 RFC 9728 携带 `WWW-Authenticate: Bearer realm="daydock-mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource"`。
   - 已鉴权的 `GET` / `DELETE` 返回 `405`（`Allow: POST`）。
   - `Origin` 校验允许缺失 `Origin` 的非浏览器客户端；携带 `Origin` 时必须命中 `APP_URL` 或 `MCP_ALLOWED_ORIGINS`，否则返回 `403`。
 - 发现端点同时提供 `/.well-known/oauth-protected-resource` 与 `/.well-known/oauth-protected-resource/api/mcp`（RFC 9728），以及 `/.well-known/oauth-authorization-server`（RFC 8414）与 `/.well-known/openid-configuration`。
@@ -36,8 +36,8 @@ InterviewHub 需要在同一份 TypeScript 代码库下无缝支持两种运行�
 
 ### 3. Next.js 16 + PGlite 运行时打包与跨进程所有权
 - 在 `next.config.ts` 中将 `@electric-sql/pglite`、`archiver`、`unpdf`、`css-tree` 声明为 `serverExternalPackages`，确保 WASM 与原生依赖在运行时由 Node.js 从 `node_modules` 直接加载，避免被 Turbopack 错误打包。
-- PGlite 实例严格惰性初始化并挂载在 `globalThis.__ihubPgliteInitPromise`；`src/proxy.ts` 严禁导入数据库模块；读库页面统一声明 `export const dynamic = 'force-dynamic'`。
-- 通过原子锁目录 `IHUB_DATA_DIR/.pglite.owner.lock`（含定期心跳 mtime 更新与过期死锁接管）配合原子写入的 `.runtime-bridge.json`，确保本地 Web 与多个并发 `stdio` MCP 进程不发生 PGlite 文件锁冲突。
+- PGlite 实例严格惰性初始化并挂载在 `globalThis.__daydockDbPromise`；`src/proxy.ts` 严禁导入数据库模块；读库页面统一声明 `export const dynamic = 'force-dynamic'`。
+- 通过原子锁目录 `DAYDOCK_DATA_DIR/.pglite.owner.lock`（含定期心跳 mtime 更新与过期死锁接管）配合原子写入的 `.runtime-bridge.json`，确保本地 Web 与多个并发 `stdio` MCP 进程不发生 PGlite 文件锁冲突。
 
 ---
 

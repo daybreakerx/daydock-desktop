@@ -161,7 +161,7 @@ export async function inspectZipViaRange(
 ): Promise<ZipDirectoryIndex> {
   const head = await storage.headObject(storageKey)
   if (!head.exists || typeof head.size !== 'number') {
-    throw new AppError(404, 'IMPORT_ARCHIVE_MISSING', 'Staged .ihub.zip archive was not found in storage')
+    throw new AppError(404, 'IMPORT_ARCHIVE_MISSING', 'Staged .daydock.zip archive was not found in storage')
   }
   const totalSize = head.size
   if (totalSize < 22) {
@@ -254,7 +254,7 @@ export async function inspectZipViaRange(
       throw new AppError(400, 'INVALID_ARCHIVE', 'Central Directory entry extends beyond directory bounds')
     }
 
-    // Encrypted ZIP entries are never produced by InterviewHub and are rejected
+    // Encrypted ZIP entries are never produced by DayDock and are rejected
     if ((generalPurposeBitFlag & 0x01) !== 0) {
       throw new AppError(400, 'INVALID_ARCHIVE', 'Encrypted ZIP entries are not supported')
     }

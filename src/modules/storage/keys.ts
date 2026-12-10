@@ -22,7 +22,7 @@ export function normalizeExtension(ext: string): string {
  * Literal lifecycle prefixes for Cloudflare R2 compatibility (no wildcard rules):
  * - assets/users/...      : Permanent assets (no lifecycle expiration)
  * - staging/users/...     : Upload staging (R2 lifecycle: 1-day expiration)
- * - tmp-imports/users/... : .ihub.zip import staging (R2 lifecycle: 1-day expiration)
+ * - tmp-imports/users/... : .daydock.zip import staging (R2 lifecycle: 1-day expiration)
  */
 export function buildPermanentAssetKey(
   userId: string,
@@ -38,7 +38,7 @@ export function buildStagingAssetKey(userId: string, assetId: string): string {
 }
 
 export function buildImportStagingKey(userId: string, importId: string): string {
-  return `tmp-imports/users/${assertSafeSegment(userId, 'userId')}/${assertSafeSegment(importId, 'importId')}.ihub.zip`
+  return `tmp-imports/users/${assertSafeSegment(userId, 'userId')}/${assertSafeSegment(importId, 'importId')}.daydock.zip`
 }
 
 export function assertValidStorageKey(key: string): string {

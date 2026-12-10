@@ -12,8 +12,8 @@ import {
   resolveOAuthOrigin,
 } from '@/modules/oauth/service'
 
-export const MCP_PAT_PREFIX = 'ihub_ak_'
-const MCP_PAT_RE = /^ihub_ak_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{43}$/
+export const MCP_PAT_PREFIX = 'daydock_ak_'
+const MCP_PAT_RE = /^daydock_ak_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{43}$/
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000
 
 export async function createMcpPat(
@@ -163,7 +163,7 @@ export async function authenticateRemoteMcpRequest(
   let actor: ActorContext | null = null
   if (token.startsWith(MCP_PAT_PREFIX)) {
     actor = await authenticatePatToken(db, token)
-  } else if (token.startsWith('ihub_oat_')) {
+  } else if (token.startsWith('daydock_oat_')) {
     actor = await authenticateOAuthAccessToken(db, token, origin)
   }
 

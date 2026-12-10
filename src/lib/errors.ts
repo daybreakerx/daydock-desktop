@@ -59,7 +59,7 @@ export function toErrorResponse(error: unknown): Response {
     )
   }
 
-  console.error('[InterviewHub] Unhandled error', error)
+  console.error('[DayDock] Unhandled error', error)
   return Response.json(
     {
       error: {

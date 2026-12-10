@@ -297,8 +297,8 @@ export function PortabilitySettingsPanel(props: {
       const plan = (await planRes.json()) as SystemExportPlan
       const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       const suggestedName = metadataOnly
-        ? `InterviewHub-Backup-${dateTag}.metadata-only.ihub.zip`
-        : `InterviewHub-Backup-${dateTag}.ihub.zip`
+        ? `DayDock-Backup-${dateTag}.metadata-only.daydock.zip`
+        : `DayDock-Backup-${dateTag}.daydock.zip`
 
       if (!plan.recommendClientStreaming) {
         setExportMessage('正在下载迁移包…')
@@ -618,14 +618,14 @@ export function PortabilitySettingsPanel(props: {
   return (
     <div className="space-y-6">
       <div className="grid gap-6 xl:grid-cols-2">
-        {/* Card 1: System Lossless Migration (.ihub.zip) */}
+        {/* Card 1: System Lossless Migration (.daydock.zip) */}
         <section className="flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
                   <FileArchive className="h-4 w-4 text-[var(--accent)]" />
-                  <h2 className="text-sm font-semibold">系统无损迁移包（.ihub.zip）</h2>
+                  <h2 className="text-sm font-semibold">系统无损迁移包（.daydock.zip）</h2>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                   用于本地开源模式与云端个人模式之间的完整无损迁入/迁出。自动完成账户 Owner ID 重映射与全部 19 张业务表及媒体文件校验，严格排除登录会话、PAT 密钥与 OAuth 令牌。
@@ -661,7 +661,7 @@ export function PortabilitySettingsPanel(props: {
                   ) : (
                     <Download className="h-3.5 w-3.5" />
                   )}
-                  导出完整 .ihub.zip
+                  导出完整 .daydock.zip
                 </button>
                 <button
                   type="button"
@@ -691,7 +691,7 @@ export function PortabilitySettingsPanel(props: {
 
             {/* Import Wizard */}
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-              <h3 className="text-xs font-semibold">从 .ihub.zip 导入恢复</h3>
+              <h3 className="text-xs font-semibold">从 .daydock.zip 导入恢复</h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 先上传至隔离暂存区并执行 ZIP 预检与冲突扫描，由你明确确认冲突策略后再执行单事务原子提交。
               </p>
@@ -700,10 +700,10 @@ export function PortabilitySettingsPanel(props: {
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]">
                     <Upload className="h-3.5 w-3.5" />
-                    选择 .ihub.zip 文件
+                    选择 .daydock.zip 文件
                     <input
                       type="file"
-                      accept=".zip,.ihub.zip,application/zip"
+                      accept=".zip,.daydock.zip,application/zip"
                       className="sr-only"
                       onChange={(e) => {
                         setSelectedFile(e.target.files?.[0] ?? null)
@@ -916,7 +916,7 @@ export function PortabilitySettingsPanel(props: {
                   <h2 className="text-sm font-semibold">人类可读个人资料归档</h2>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  导出结构清晰的中文文件夹压缩包（<code className="font-mono">InterviewHub-Archive-YYYYMMDD.zip</code>），面向人类直接阅读与长期离线留存，不依赖本软件即可用任意编辑器或浏览器打开。
+                  导出结构清晰的中文文件夹压缩包（<code className="font-mono">DayDock-Archive-YYYYMMDD.zip</code>），面向人类直接阅读与长期离线留存，不依赖本软件即可用任意编辑器或浏览器打开。
                 </p>
               </div>
               <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
@@ -981,7 +981,7 @@ export function PortabilitySettingsPanel(props: {
                 tabIndex={0}
                 aria-label="导出目录结构预览"
                 className="mt-2.5 overflow-x-auto font-mono text-[11px] leading-relaxed text-[var(--text-secondary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-              >{`InterviewHub-Archive-YYYYMMDD.zip
+              >{`DayDock-Archive-YYYYMMDD.zip
 ├── 00_README.md                  # 安全提醒与离线 HTML 打印 PDF 指南
 ├── 01_个人资料与AI背景/           # 基础资料、证件照与允许导出的背景笔记
 ├── 02_简历母版/                  # 上传 PDF 原件 / Markdown + 离线自包含 HTML

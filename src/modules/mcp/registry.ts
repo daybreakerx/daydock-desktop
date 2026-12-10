@@ -372,7 +372,7 @@ export const MCP_TOOL_REGISTRY: readonly McpToolDefinition[] = [
     name: 'get_workspace_status',
     title: 'Get Workspace Status',
     description:
-      'Returns InterviewHub workspace overview, runtime mode, active actor scopes, and live record counts.',
+      'Returns DayDock workspace overview, runtime mode, active actor scopes, and live record counts.',
     requiredScope: 'mcp:read',
     annotations: {
       readOnlyHint: true,
@@ -418,7 +418,7 @@ export const MCP_TOOL_REGISTRY: readonly McpToolDefinition[] = [
       ])
 
       return {
-        workspace: 'InterviewHub',
+        workspace: 'DayDock',
         runtimeMode: env.RUNTIME_MODE,
         dbDriver: env.DB_DRIVER,
         authType: actor.authType,

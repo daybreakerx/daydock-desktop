@@ -464,7 +464,7 @@ export async function ingestLocalFileForLocalMcp(
       throw new AppError(
         403,
         'UNSAFE_LOCAL_PATH',
-        'Access to InterviewHub internal data directory is strictly prohibited',
+        'Access to DayDock internal data directory is strictly prohibited',
       )
     }
   }
@@ -558,7 +558,7 @@ export const LOCAL_INGEST_TOOL_META = {
   name: 'ingest_local_file',
   title: 'Ingest Local File (Local MCP Only)',
   description:
-    'Local-only tool (requires LOCAL_INGEST_ALLOWED_DIRS). Safely validates and ingests a local audio recording or PDF resume into InterviewHub storage after UNC/ADS/symlink and magic-byte verification.',
+    'Local-only tool (requires LOCAL_INGEST_ALLOWED_DIRS). Safely validates and ingests a local audio recording or PDF resume into DayDock storage after UNC/ADS/symlink and magic-byte verification.',
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

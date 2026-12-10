@@ -7,14 +7,14 @@ interface Bucket {
 const MAX_BUCKETS = 5_000
 
 const globalForRateLimit = globalThis as typeof globalThis & {
-  __ihubRateLimitBuckets?: Map<string, Bucket>
+  __daydockRateLimitBuckets?: Map<string, Bucket>
 }
 
 function getBuckets(): Map<string, Bucket> {
-  if (!globalForRateLimit.__ihubRateLimitBuckets) {
-    globalForRateLimit.__ihubRateLimitBuckets = new Map()
+  if (!globalForRateLimit.__daydockRateLimitBuckets) {
+    globalForRateLimit.__daydockRateLimitBuckets = new Map()
   }
-  return globalForRateLimit.__ihubRateLimitBuckets
+  return globalForRateLimit.__daydockRateLimitBuckets
 }
 
 /**
@@ -51,7 +51,7 @@ export function enforceRateLimit(options: {
   limit: number
   windowMs: number
 }): void {
-  if (process.env.NODE_ENV === 'test' && process.env.IHUB_ENABLE_TEST_RATE_LIMIT !== '1') {
+  if (process.env.NODE_ENV === 'test' && process.env.DAYDOCK_ENABLE_TEST_RATE_LIMIT !== '1') {
     return
   }
   const buckets = getBuckets()

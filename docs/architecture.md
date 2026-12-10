@@ -1,20 +1,20 @@
-# InterviewHub 系统架构、数据模型与安全设计参考
+# DayDock 系统架构、数据模型与安全设计参考
 
-本文档为 InterviewHub 已落地实现的系统架构、数据库 Schema、安全边界与验证体系参考说明（由早期设计方案整理沉淀，与当前仓库代码保持完全同步）。
+本文档为 DayDock 已落地实现的系统架构、数据库 Schema、安全边界与验证体系参考说明（由早期设计方案整理沉淀，与当前仓库代码保持完全同步）。
 
 ---
 
 ## 1. 总体架构：单代码库双模式
 
-InterviewHub 采用**模块化单体（Ports & Adapters）**设计，全部业务逻辑（`src/modules/*`）与 Web/MCP 接口仅维护一套实现，通过配置适配器在两种运行模式间切换：
+DayDock 采用**模块化单体（Ports & Adapters）**设计，全部业务逻辑（`src/modules/*`）与 Web/MCP 接口仅维护一套实现，通过配置适配器在两种运行模式间切换：
 
 | 维度 | 本地开源模式（默认，零 Docker） | 个人云端模式 |
 | :--- | :--- | :--- |
 | **环境变量基线** | `RUNTIME_MODE=local`, `AUTH_MODE=local-none`, `DB_DRIVER=pglite`, `STORAGE_DRIVER=local` | `RUNTIME_MODE=cloud`, `AUTH_MODE=single-admin`, `DB_DRIVER=postgres`, `STORAGE_DRIVER=r2` |
-| **数据库引擎** | 嵌入式 PGlite（PostgreSQL 16，存于 `IHUB_DATA_DIR`） | Neon Postgres（运行时池化 `prepare: false`，迁移直连 `DATABASE_URL_UNPOOLED`） |
-| **二进制存储** | 本地文件系统（`IHUB_DATA_DIR/storage`） | Cloudflare R2（S3 兼容协议 + 精确长度签名直传 + Range 206 流式播放） |
+| **数据库引擎** | 嵌入式 PGlite（PostgreSQL 16，存于 `DAYDOCK_DATA_DIR`） | Neon Postgres（运行时池化 `prepare: false`，迁移直连 `DATABASE_URL_UNPOOLED`） |
+| **二进制存储** | 本地文件系统（`DAYDOCK_DATA_DIR/storage`） | Cloudflare R2（S3 兼容协议 + 精确长度签名直传 + Range 206 流式播放） |
 | **身份鉴权** | 自动绑定本机唯一 Owner，免密直入 | 单管理员 `scrypt` 密码登录 + `HttpOnly / SameSite=Lax` 会话 Cookie |
-| **MCP 接入方式** | 本地 `stdio`（`pnpm mcp:stdio`）+ 跨进程锁/回环桥接 + 可选白名单 `ingest_local_file` | 远程 Stateless Streamable HTTP（`/api/mcp`）+ 静态 PAT（`ihub_ak_...`）+ OAuth 2.1（`ihub_oat_...`） |
+| **MCP 接入方式** | 本地 `stdio`（`pnpm mcp:stdio`）+ 跨进程锁/回环桥接 + 可选白名单 `ingest_local_file` | 远程 Stateless Streamable HTTP（`/api/mcp`）+ 静态 PAT（`daydock_ak_...`）+ OAuth 2.1（`daydock_oat_...`） |
 
 ---
 
@@ -28,15 +28,15 @@ InterviewHub 采用**模块化单体（Ports & Adapters）**设计，全部业�
 | :--- | :--- |
 | `users` | 多账户根表，部分唯一索引约束当前单 `owner`，预留 `member` 扩展 |
 | `sessions` | Web 登录会话表（仅存 Token SHA-256 哈希），`ON DELETE CASCADE` |
-| `mcp_tokens` | 远程 MCP 静态 Bearer PAT（`ihub_ak_...`），仅存前缀与 SHA-256 哈希 |
+| `mcp_tokens` | 远程 MCP 静态 Bearer PAT（`daydock_ak_...`），仅存前缀与 SHA-256 哈希 |
 | `oauth_clients` | OAuth 2.1 客户端注册表（支持 RFC 7591 DCR 与后台固定注册） |
 | `oauth_authorization_codes` | 60 秒一次性 PKCE `S256` 授权码表 |
 | `oauth_tokens` | OAuth 2.1 Access/Refresh Token 表，支持轮换与 `family_id` 重放全族吊销 |
 | `mcp_idempotency_keys` | MCP 写工具幂等键与请求指纹表（`UNIQUE (user_id, tool_name, idempotency_key)`） |
 | `audit_logs` | 结构化脱敏安全审计日志（记录登录、改密、快照变更、导入导出、软归档） |
-| `import_sessions` | `.ihub.zip` 断点预检、单资产转存与原子提交状态机表 |
+| `import_sessions` | `.daydock.zip` 断点预检、单资产转存与原子提交状态机表 |
 
-### 2.2 核心业务表（19 张 — 纳入 `.ihub.zip` 全量无损迁移）
+### 2.2 核心业务表（19 张 — 纳入 `.daydock.zip` 全量无损迁移）
 
 按外键父→子依赖顺序排列：
 
@@ -73,7 +73,7 @@ InterviewHub 采用**模块化单体（Ports & Adapters）**设计，全部业�
 ### 3.2 零脚本简历渲染与文件验真
 - 禁止上传自定义 Python/JS 转换脚本；可选 Scoped CSS 经 `css-tree` 白名单属性与函数校验重序列化，拦截反斜杠转义、`--*` 自定义属性、`url()`、`@import`、`@font-face` 与兄弟选择器逃逸。
 - 离线 HTML 与打印/快照路由强制收紧 `Content-Security-Policy`（`default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none';`）。
-- 禁止上传与导入 `image/svg+xml`、`text/html`、JS 文件；所有上传转正与 `.ihub.zip` 导入资产统一执行 MIME 白名单与 `file-type` 魔数验真。
+- 禁止上传与导入 `image/svg+xml`、`text/html`、JS 文件；所有上传转正与 `.daydock.zip` 导入资产统一执行 MIME 白名单与 `file-type` 魔数验真。
 
 ### 3.3 MCP、OAuth 2.1 与间接提示注入防护
 - Remote `/api/mcp` 拒收 Web Session Cookie，仅认静态 PAT 或 OAuth 2.1 Bearer Token；服务端对 30 个工具与 2 个按需 PDF Resources 统一执行 Scope 校验（只读令牌严禁执行任何写入、归档或签名操作）。
@@ -81,10 +81,10 @@ InterviewHub 采用**模块化单体（Ports & Adapters）**设计，全部业�
 - 登录、改密、导入与导出路由均接入基于可信代理头与有界内存桶的限流（单管理员登录另设全局防爆破上限），并记录脱敏后的 `audit_logs`。
 
 ### 3.4 双模式导入导出安全与一致性
-- **系统无损迁移（`.ihub.zip`）**：
+- **系统无损迁移（`.daydock.zip`）**：
   - 导出在单个 `REPEATABLE READ READ ONLY` 事务抓取元数据，二进制文件顺序流式写入（`STORE`），云端大包自动引导 Chromium 通过 `fflate` + `showSaveFilePicker` 边拉边写盘（含错误 `abort` 与写入回压），非 Chromium 提供优雅降级。
-  - 导入先传 `tmp-imports/users/<uid>/<importId>.ihub.zip`，经 `storage.getRange` 解析 ZIP/ZIP64 Central Directory（限制条目数、压缩体积、解压体积、压缩比、LFH 越界、Zip Slip、Windows 保留名、CRC-32 与流式解压上限），通过数据库原子 CAS 锁杜绝并发双提交，导入时自动重洗 `scopedCss` 并重新渲染安全 `htmlSnapshot`。
-- **人类可读归档（`InterviewHub-Archive-YYYYMMDD.zip`）**：
+  - 导入先传 `tmp-imports/users/<uid>/<importId>.daydock.zip`，经 `storage.getRange` 解析 ZIP/ZIP64 Central Directory（限制条目数、压缩体积、解压体积、压缩比、LFH 越界、Zip Slip、Windows 保留名、CRC-32 与流式解压上限），通过数据库原子 CAS 锁杜绝并发双提交，导入时自动重洗 `scopedCss` 并重新渲染安全 `htmlSnapshot`。
+- **人类可读归档（`DayDock-Archive-YYYYMMDD.zip`）**：
   - 目录与文件名经 `sanitizeExportSegment` 统一净化（过滤非法字符、Windows 保留词干与尾部点/空格）。
   - 明示未加密明文风险；默认排除原始录音二进制与高敏感/未对 Agent 公开的 AI 背景笔记，支持用户按需显式勾选。
 

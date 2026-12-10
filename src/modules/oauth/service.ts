@@ -10,11 +10,11 @@ import { logAuditEvent } from '@/lib/logger'
 import { ensurePrimaryOwner } from '@/modules/auth/service'
 import type { ActorContext } from '@/modules/auth/types'
 
-export const OAUTH_CLIENT_ID_PREFIX = 'ihub_oc_'
-export const OAUTH_CLIENT_SECRET_PREFIX = 'ihub_ocs_'
-export const OAUTH_AUTH_CODE_PREFIX = 'ihub_oac_'
-export const OAUTH_ACCESS_TOKEN_PREFIX = 'ihub_oat_'
-export const OAUTH_REFRESH_TOKEN_PREFIX = 'ihub_ort_'
+export const OAUTH_CLIENT_ID_PREFIX = 'daydock_oc_'
+export const OAUTH_CLIENT_SECRET_PREFIX = 'daydock_ocs_'
+export const OAUTH_AUTH_CODE_PREFIX = 'daydock_oac_'
+export const OAUTH_ACCESS_TOKEN_PREFIX = 'daydock_oat_'
+export const OAUTH_REFRESH_TOKEN_PREFIX = 'daydock_ort_'
 
 export const SUPPORTED_OAUTH_SCOPES = ['mcp:read', 'mcp:write'] as const
 export const DEFAULT_OAUTH_SCOPES = ['mcp:read', 'mcp:write'] as const
@@ -26,9 +26,9 @@ const CONSENT_CSRF_TTL_MS = 10 * 60 * 1000
 const EPHEMERAL_CSRF_SECRET = randomBytes(32).toString('hex')
 const PKCE_VERIFIER_RE = /^[A-Za-z0-9\-._~]{43,128}$/
 const PKCE_CHALLENGE_RE = /^[A-Za-z0-9_-]{43,128}$/
-const OAUTH_ACCESS_TOKEN_RE = /^ihub_oat_[A-Za-z0-9_-]{43}$/
-const OAUTH_REFRESH_TOKEN_RE = /^ihub_ort_[A-Za-z0-9_-]{43}$/
-const OAUTH_AUTH_CODE_RE = /^ihub_oac_[A-Za-z0-9_-]{43}$/
+const OAUTH_ACCESS_TOKEN_RE = /^daydock_oat_[A-Za-z0-9_-]{43}$/
+const OAUTH_REFRESH_TOKEN_RE = /^daydock_ort_[A-Za-z0-9_-]{43}$/
+const OAUTH_AUTH_CODE_RE = /^daydock_oac_[A-Za-z0-9_-]{43}$/
 
 export class OAuthProtocolError extends Error {
   readonly status: number
@@ -80,7 +80,7 @@ export function oauthErrorResponse(error: unknown): Response {
       error.headers,
     )
   }
-  console.error('[InterviewHub][OAuth] Unhandled error', error)
+  console.error('[DayDock][OAuth] Unhandled error', error)
   return oauthJsonResponse(
     {
       error: 'server_error',
@@ -108,7 +108,7 @@ export function buildProtectedResourceMetadata(origin: string) {
     authorization_servers: [origin],
     bearer_methods_supported: ['header'],
     scopes_supported: [...SUPPORTED_OAUTH_SCOPES],
-    resource_name: 'InterviewHub MCP Server',
+    resource_name: 'DayDock MCP Server',
   }
 }
 
@@ -129,7 +129,7 @@ export function buildAuthorizationServerMetadata(origin: string) {
 }
 
 export function buildWwwAuthenticateHeader(origin: string): string {
-  return `Bearer realm="interviewhub-mcp", resource_metadata="${origin}/.well-known/oauth-protected-resource"`
+  return `Bearer realm="daydock-mcp", resource_metadata="${origin}/.well-known/oauth-protected-resource"`
 }
 
 export function isValidRedirectUri(raw: string): boolean {

@@ -11,22 +11,22 @@ export interface LocalDataPaths {
 }
 
 export function resolveDataDir(overrideDir?: string): string {
-  const configured = overrideDir ?? readAppEnv().IHUB_DATA_DIR?.trim()
+  const configured = overrideDir ?? readAppEnv().DAYDOCK_DATA_DIR?.trim()
   if (configured) {
     return path.resolve(configured)
   }
 
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
-    return path.join(localAppData, 'InterviewHub')
+    return path.join(localAppData, 'DayDock')
   }
 
   if (process.platform === 'darwin') {
-    return path.join(os.homedir(), 'Library', 'Application Support', 'InterviewHub')
+    return path.join(os.homedir(), 'Library', 'Application Support', 'DayDock')
   }
 
   const xdgDataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share')
-  return path.join(xdgDataHome, 'interviewhub')
+  return path.join(xdgDataHome, 'daydock')
 }
 
 export function getLocalDataPaths(overrideDir?: string): LocalDataPaths {

@@ -53,14 +53,14 @@ import { POST as mcpPost, GET as mcpGet } from '@/app/api/mcp/route'
 const tempDirs: string[] = []
 
 async function createTempDir(prefix: string): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `ihub-${prefix}-`))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `daydock-${prefix}-`))
   tempDirs.push(dir)
   return dir
 }
 
 afterEach(async () => {
   await closeDb()
-  delete process.env.IHUB_DATA_DIR
+  delete process.env.DAYDOCK_DATA_DIR
   resetAppEnvCacheForTest()
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
@@ -276,7 +276,7 @@ describe('Phase 0 Empirical Verification Suite', () => {
 
   it('3. Verifies OAuth 2.1 (RFC 9728/8414/7591, PKCE S256, refresh replay family revocation) and Remote Stateless MCP', async () => {
     const dataDir = await createTempDir('oauth-mcp')
-    process.env.IHUB_DATA_DIR = dataDir
+    process.env.DAYDOCK_DATA_DIR = dataDir
     resetAppEnvCacheForTest()
 
     const origin = 'http://localhost:3000'
@@ -351,8 +351,8 @@ describe('Phase 0 Empirical Verification Suite', () => {
 
     const accessToken1 = String(token1.access_token)
     const refreshToken1 = String(token1.refresh_token)
-    expect(accessToken1.startsWith('ihub_oat_')).toBe(true)
-    expect(refreshToken1.startsWith('ihub_ort_')).toBe(true)
+    expect(accessToken1.startsWith('daydock_oat_')).toBe(true)
+    expect(refreshToken1.startsWith('daydock_ort_')).toBe(true)
 
     // Rotate refresh token once
     const token2 = await exchangeOAuthToken(
@@ -463,7 +463,7 @@ describe('Phase 0 Empirical Verification Suite', () => {
       result?: { isError?: boolean; content: Array<{ text: string }> }
     }
     expect(statusJson.result?.isError).toBeUndefined()
-    expect(JSON.parse(statusJson.result!.content[0]!.text).workspace).toBe('InterviewHub')
+    expect(JSON.parse(statusJson.result!.content[0]!.text).workspace).toBe('DayDock')
 
     const deniedWriteRes = await mcpPost(
       new Request(`${origin}/api/mcp`, {
@@ -539,7 +539,7 @@ describe('Phase 0 Empirical Verification Suite', () => {
     expect(created2.id).toBe(created1.id)
   })
 
-  it('4. Completes lossless .ihub.zip export -> cross-Owner-ID import roundtrip and rejects Zip Slip', async () => {
+  it('4. Completes lossless .daydock.zip export -> cross-Owner-ID import roundtrip and rejects Zip Slip', async () => {
     const srcDir = await createTempDir('port-src')
     const dstDir = await createTempDir('port-dst')
     const srcConn = await createStandalonePgliteConnection({ dataDir: srcDir, role: 'test' })
@@ -709,9 +709,9 @@ describe('Phase 0 Empirical Verification Suite', () => {
     expect(await verifyPassword('anything', 'scrypt$16384$8$1$short$abcd')).toBe(false)
 
     // Malformed percent encoding in Cookie header never throws URIError
-    const parsed = parseCookieHeader('bad=%ZZ; ihub_session=ok_token')
+    const parsed = parseCookieHeader('bad=%ZZ; daydock_session=ok_token')
     expect(parsed.get('bad')).toBe('%ZZ')
-    expect(parsed.get('ihub_session')).toBe('ok_token')
+    expect(parsed.get('daydock_session')).toBe('ok_token')
 
     // Concurrent ensurePrimaryOwner converges to a single owner row
     const dataDir = await createTempDir('owner-race')

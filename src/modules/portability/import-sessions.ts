@@ -105,7 +105,7 @@ export async function createImportSession(
       stagingStorageKey,
       progressJson: {
         declaredByteSize: input.byteSize,
-        filename: input.filename?.slice(0, 200) ?? 'backup.ihub.zip',
+        filename: input.filename?.slice(0, 200) ?? 'backup.daydock.zip',
         stagedAssetIds: [],
         stagedAssetKeys: [],
       },
