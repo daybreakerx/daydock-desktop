@@ -6,14 +6,31 @@ import { AppError, toErrorResponse } from '@/lib/errors'
 import { jsonNoStore, readBoundedJsonBody } from '@/lib/http'
 import { ensurePrimaryOwner } from '@/modules/auth/service'
 import { ALL_WEB_SCOPES, type ActorContext } from '@/modules/auth/types'
+import {
+  ingestLocalFileForLocalMcp,
+  ingestLocalFileToolInput,
+  LOCAL_INGEST_TOOL_META,
+} from '@/modules/mcp/local-ingest'
 import { invokeRegisteredMcpTool } from '@/modules/mcp/registry'
+import { listResumePdfResources, readRegisteredMcpResource } from '@/modules/mcp/resources'
+import { getStorageAdapter } from '@/modules/storage'
 
 export const dynamic = 'force-dynamic'
 
-const bridgeRequestSchema = z.strictObject({
-  toolName: z.string().min(1).max(120),
-  args: z.unknown().optional(),
-})
+const bridgeRequestSchema = z.union([
+  z.strictObject({
+    action: z.literal('list_resources'),
+  }),
+  z.strictObject({
+    action: z.literal('read_resource'),
+    uri: z.string().min(1).max(512),
+  }),
+  z.strictObject({
+    action: z.literal('tool').optional(),
+    toolName: z.string().min(1).max(120),
+    args: z.unknown().optional(),
+  }),
+])
 
 function isLoopbackHost(hostHeader: string | null): boolean {
   if (!hostHeader) return false
@@ -60,6 +77,25 @@ export async function POST(request: Request): Promise<Response> {
       role: owner.role,
       authType: 'local-owner',
       scopes: [...ALL_WEB_SCOPES],
+    }
+
+    if (parsed.data.action === 'list_resources') {
+      const result = await listResumePdfResources(db, actor)
+      return jsonNoStore({ result })
+    }
+
+    if (parsed.data.action === 'read_resource') {
+      const result = await readRegisteredMcpResource(db, actor, parsed.data.uri)
+      return jsonNoStore({ result })
+    }
+
+    if (parsed.data.toolName === LOCAL_INGEST_TOOL_META.name) {
+      const input = ingestLocalFileToolInput.safeParse(parsed.data.args ?? {})
+      if (!input.success) {
+        throw new AppError(422, 'VALIDATION_ERROR', 'Invalid ingest_local_file arguments')
+      }
+      const result = await ingestLocalFileForLocalMcp(db, getStorageAdapter(), actor, input.data)
+      return jsonNoStore({ result })
     }
 
     const result = await invokeRegisteredMcpTool(db, actor, parsed.data.toolName, parsed.data.args)

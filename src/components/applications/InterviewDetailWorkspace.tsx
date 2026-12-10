@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowLeft, Mic, Save, Upload } from 'lucide-react'
+import { ArrowLeft, HelpCircle, Mic, Plus, Save, Upload } from 'lucide-react'
 
 interface InterviewRecordingItem {
   id: string
@@ -45,6 +45,44 @@ export function InterviewDetailWorkspace({
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [quickQuestion, setQuickQuestion] = useState('')
+  const [quickAnswer, setQuickAnswer] = useState('')
+  const [quickCategory, setQuickCategory] = useState('backend')
+  const [addingQuestion, setAddingQuestion] = useState(false)
+  const [questionFeedback, setQuestionFeedback] = useState<string | null>(null)
+
+  async function handleAddQuestionToBank(e: React.FormEvent) {
+    e.preventDefault()
+    if (!quickQuestion.trim()) return
+    setAddingQuestion(true)
+    setQuestionFeedback(null)
+    try {
+      const res = await fetch('/api/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionMd: quickQuestion.trim(),
+          answerMd: quickAnswer.trim(),
+          category: quickCategory,
+          difficulty: 'medium',
+          mastery: 'learning',
+          occurrence: { interviewId: interview.id },
+        }),
+      })
+      const data = (await res.json()) as { error?: { message?: string } }
+      if (!res.ok) {
+        setQuestionFeedback(data.error?.message ?? '沉淀题库失败')
+        return
+      }
+      setQuickQuestion('')
+      setQuickAnswer('')
+      setQuestionFeedback('已沉淀至全局面试题库，并自动关联本轮面试与公司溯源')
+    } catch {
+      setQuestionFeedback('网络异常，沉淀失败')
+    } finally {
+      setAddingQuestion(false)
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
@@ -316,6 +354,64 @@ export function InterviewDetailWorkspace({
             className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" /> {saving ? '保存中…' : '保存面试复盘'}
+          </button>
+        </div>
+      </form>
+
+      {/* One-Click Save to Global Question Bank */}
+      <form
+        onSubmit={handleAddQuestionToBank}
+        className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HelpCircle className="h-4 w-4 text-[var(--accent)]" />
+            <h2 className="text-base font-semibold">一键沉淀本轮高频考题至全局题库</h2>
+          </div>
+          <Link href="/questions" className="text-xs text-[var(--accent)] hover:underline">
+            前往全局题库 →
+          </Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+          <input
+            type="text"
+            required
+            value={quickQuestion}
+            onChange={(e) => setQuickQuestion(e.target.value)}
+            placeholder="输入本轮被问到的典型考题…"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+          />
+          <select
+            aria-label="选择题目分类"
+            value={quickCategory}
+            onChange={(e) => setQuickCategory(e.target.value)}
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
+          >
+            <option value="backend">后端工程</option>
+            <option value="system_design">系统设计</option>
+            <option value="algorithm">算法与数据结构</option>
+            <option value="database">数据库</option>
+            <option value="ai_llm">AI / LLM</option>
+            <option value="project">项目深挖</option>
+            <option value="behavioral">行为面</option>
+            <option value="general">综合通用</option>
+          </select>
+        </div>
+        <textarea
+          rows={2}
+          value={quickAnswer}
+          onChange={(e) => setQuickAnswer(e.target.value)}
+          placeholder="简要记录你的回答要点或理想解法（选填）…"
+          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
+        />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-[var(--text-secondary)]">{questionFeedback ?? ''}</span>
+          <button
+            type="submit"
+            disabled={addingQuestion}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+          >
+            <Plus className="h-3.5 w-3.5" /> {addingQuestion ? '沉淀中…' : '沉淀至题库'}
           </button>
         </div>
       </form>
