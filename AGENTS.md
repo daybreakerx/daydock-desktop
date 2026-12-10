@@ -33,10 +33,14 @@ electron/
 scripts/
 ├── build-electron.mjs       # esbuild、standalone 资源与运行时包组装
 ├── dev-electron.mjs         # next dev + Electron 本地联调
-├── generate-icons.mjs       # 零重依赖 PNG / ICO 生成
+├── electron-after-pack.cjs  # afterPack 实体化复制 standalone（零 symlink/Junction）
+├── generate-icons.mjs       # 零重依赖 512×512 PNG / 多尺寸 ICO 生成
 ├── mcp-stdio.ts             # 源码态 stdio MCP 入口
 ├── migrate.ts               # 迁移 CLI
 └── verify-runtime-bridge.ts # PGlite 锁与桥接验证
+.github/workflows/
+├── ci.yml                   # main/PR 日常质量门禁（不打 Release）
+└── release.yml              # v*.*.* tag / 手动触发三平台构建与 Draft Release
 src/
 ├── config/                  # 环境变量校验与本地数据目录解析
 ├── db/                      # Drizzle schema、PGlite 客户端、跨进程锁与桥接
@@ -62,7 +66,7 @@ tests/                       # Vitest 集成测试与 Playwright E2E / WCAG 2.2 
 
 1. Electron 主进程取得单实例锁，创建与 `src/config/data-dir.ts` 对齐的本地数据目录（或 `DAYDOCK_DATA_DIR`）并写 `desktop.log`。
 2. 开发模式下只连接 `DAYDOCK_DEV_URL`；生产模式下寻找 `.next/standalone`，分配 `127.0.0.1` 空闲端口并 `fork('standalone-entry.cjs')`。
-3. 子进程收到 `{ type: 'daydock:shutdown' }` 后只触发一次 `SIGTERM`，让 `src/db/client.ts` 的清理钩子完成 `closeDb()`，同时以 3500ms 兜底退出；主进程最多等待 4000ms，随后终止子进程并放行退出。
+3. 子进程收到 `{ type: 'daydock:shutdown' }` 后只触发一次 `SIGTERM`，让 `src/db/client.ts` 的清理钩子完成 `closeDb()`，同时以 7000ms 兜底退出（若未注册 SIGTERM 监听器则立即退出）；主进程最多等待 8000ms，随后终止子进程并放行退出。
 4. 主窗口启用 `contextIsolation` / `sandbox`，禁用 `nodeIntegration`；`preload.ts` 只暴露 `getRuntimeInfo()` 与 `openDataDir()`。
 5. 打包版设置页直接展示内置 `mcp-stdio.cjs` 的绝对命令，不要求用户安装 pnpm；开发版展示 `pnpm mcp:stdio`。
 
@@ -83,9 +87,8 @@ tests/                       # Vitest 集成测试与 Playwright E2E / WCAG 2.2 
 - **禁止顶层实例化**：PGlite 必须惰性挂载在 `globalThis.__daydockDbPromise` 上；`next.config.ts` 必须保留 `serverExternalPackages: ['@electric-sql/pglite', 'archiver', 'unpdf', 'css-tree']`。
 - **跨进程锁与桥接**：本地 Web 持有 `DAYDOCK_DATA_DIR/.pglite.owner.lock`（原子锁目录 + 心跳）并发布 `.runtime-bridge.json`。本地 stdio MCP 优先经 `127.0.0.1` + `X-Bridge-Secret` + 严格 `Host` 校验转发；Web 未启动时以单次独占锁执行并释放。
 - **数据目录必须同源**：Electron 主进程、Next standalone 子进程与 MCP 配置必须使用同一个 `DAYDOCK_DATA_DIR`。禁止在任一侧回退到不同默认目录，导致 UI、数据库与 MCP 指向不同位置。
-- **停机握手不可绕过**：删除或绕过 `standalone-entry.cjs` 会导致 PGlite 文件锁与桥接文件残留。不得仅用 `child.kill()` 替代优雅停机；必须保留 3500ms 子进程兜底与 4000ms 主进程超时。包装器必须在加载 `server.js` 前设置 `NEXT_MANUAL_SIG_HANDLE=1`，由 DayDock 的 SIGTERM 钩子负责完成 `closeDb()` 后再退出，避免 Next.js 的默认 143 退出抢先释放进程。
+- **停机握手不可绕过**：删除或绕过 `standalone-entry.cjs` 会导致 PGlite 文件锁与桥接文件残留。不得仅用 `child.kill()` 替代优雅停机；必须保留 7000ms 子进程兜底与 8000ms 主进程超时（覆盖首次冷建表落盘耗时）。包装器必须在加载 `server.js` 前设置 `NEXT_MANUAL_SIG_HANDLE=1`，由 DayDock 的 SIGTERM 钩子负责完成 `closeDb()` 后再退出，避免 Next.js 的默认 143 退出抢先释放进程。
 - **构建资产完整性**：standalone 产物必须包含 `server.js`、`standalone-entry.cjs`、`mcp-stdio.cjs`、`drizzle/`、PGlite 的 `pglite.wasm` / `pglite.data`，以及 `archiver`、`unpdf`、`css-tree` 等运行时包。`desktop:prepare` 失败时不得继续打包。
-- **代理/中间件零数据库依赖**：`src/proxy.ts` 严禁导入 `@/db/*` 或 `@electric-sql/pglite`。
 
 ### 3.3 本地存储与文件安全
 
@@ -159,11 +162,21 @@ pnpm desktop:pack
 
 ---
 
-## 5. 文档与契约
+## 5. 文档与双仓库协同同步规范
 
-- [跨版本无损迁移契约](docs/portability-contract.md)：`.daydock.zip` 的字段、排除表与兼容规则，修改迁移行为前必读。
-- [系统架构与安全设计](docs/architecture.md)：领域模型与关键路径。
-- 本文件与 README 必须保持“纯本地桌面版”的定位，不得重新引入非本地部署模式。
+- [跨版本无损迁移契约](docs/portability-contract.md)：`.daydock.zip` 的字段、排除表与双仓同步边界，修改表结构或迁移行为前必读。
+- [系统架构与安全设计](docs/architecture.md)：桌面版领域模型、安全边界与验证矩阵。
+- [ADR 0001](docs/adr/0001-mcp-and-runtime.md)：MCP 协议、桌面打包与 PGlite 运行时决策记录。
+
+### 与独立闭源云端仓的协同边界
+- **主从角色**：本仓（开源桌面版）是公共求职领域功能与工作台 UI 的主要研发源头；云端多用户版位于独立私有仓库。
+- **必须保持契约同步的内容**：
+  - `docs/portability-contract.md`（双方保持一致）
+  - `src/db/schema.ts` 与 `drizzle/` 中的 19 张核心业务表变更
+  - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`mcp/registry.ts`）及通用工作台页面/组件
+- **严禁跨仓同步的内容**：
+  - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、计费配额或生产域名引入本公开仓；
+  - 本仓的 `electron/`、`electron-builder.yml`、`scripts/*-electron*`、`src/db/pglite-lock.ts`、`src/modules/mcp/local-ingest.ts`、`.github/workflows/release.yml`、`README.md` 与本文件仅服务桌面版，不向云端仓搬运。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

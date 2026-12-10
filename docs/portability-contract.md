@@ -84,11 +84,24 @@ DayDock-Backup-YYYYMMDD.daydock.zip
 
 ## 4. 双仓同步与验收规范
 
+### 4.1 文件与文档同步矩阵
+
+| 类别 | 具体路径 | 是否跨仓同步 | 说明 |
+| :--- | :--- | :---: | :--- |
+| **强数据契约** | `docs/portability-contract.md` | **必须同步（保持一致）** | 双仓唯一强契约，改表字段或导出格式前先同步 |
+| **核心业务 Schema** | `src/db/schema.ts`（19 张业务表）、`drizzle/` | **必须同步（业务表）** | 保持 PG 16 通用子集；云端未来新增的 Better Auth / 配额 / 计费表归属云端独有且严禁进入 `.daydock.zip` |
+| **公共领域与 UI** | `src/modules/{profile,resumes,applications,recordings,prep,portability}/`、`src/modules/mcp/registry.ts`、通用工作台页面与组件 | **按需单向同步** | 通常在 `daydock-desktop` 开发完成后，按 commit diff 同步至 `DayDock-Cloud` |
+| **各自独立（严禁同步）** | 桌面：`electron/`、`electron-builder.yml`、`scripts/*-electron*`、`src/db/pglite-lock.ts`、`src/modules/mcp/local-ingest.ts`、`.github/workflows/release.yml`<br>云端：`src/modules/storage/r2.ts`、`src/modules/oauth/`、`src/app/api/mcp/`、`src/app/login/`、`docs/backlog.md`、未来 Better Auth / RLS / 配额代码 | **严禁同步** | 两个仓库的运行时、鉴权、存储与打包边界彻底隔离 |
+| **仓专属文档** | `README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/` | **各自独立维护** | 分别准确描述桌面版与云端版的真实架构与使用方式 |
+
+### 4.2 同步操作流程与验收门槛
+
 当在 `daydock-desktop` 或 `DayDock-Cloud` 中修改领域逻辑、表字段或导入导出模块并准备跨仓同步时：
 
 1. **先同步契约**：若改动涉及表字段、枚举值或归档结构，先同步本文件（`docs/portability-contract.md`）至另一仓库。
-2. **明确同步边界**：跨仓同步仅迁移领域业务模块、Schema 变更与 UI，**严禁**把本地驱动（Electron/PGlite/Local FS/stdio）同步进云端仓，也**严禁**把云端驱动（Better Auth/Neon/R2/OAuth/配额）同步进桌面仓。
+2. **明确同步边界**：跨仓同步仅迁移领域业务模块、Schema 变更与通用 UI，**严禁**把本地驱动（Electron/PGlite/Local FS/stdio）同步进云端仓，也**严禁**把云端驱动（Better Auth/single-admin/Neon/R2/OAuth/配额）同步进桌面仓。
 3. **自动化验收门槛**：同步完成后必须在目标仓库跑通：
    - `pnpm typecheck`
    - `pnpm lint`
    - `pnpm test`（确保 `.daydock.zip` 跨 Owner ID 导出 → 导入闭环测试全部通过）
+   - `pnpm build`（验证目标仓生产构建零报错）
