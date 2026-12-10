@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js build outputs
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & local secrets (never commit real deployment info)
+.env
+.env.*
+!.env.example
+
+# Private local workspace notes, deploy scripts, and CLI state
+.local/
+.vercel/
+.cloudflare/
+
+# Local runtime data (PGlite DB, local file assets, locks, bridge)
+data/
+.ihub-data/
+*.ihub.zip
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*
