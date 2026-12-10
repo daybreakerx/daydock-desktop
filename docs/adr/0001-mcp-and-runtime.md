@@ -21,7 +21,7 @@ DayDock 原先采用单仓库双模式架构；随着产品定位分化，现已
 ### 1. 本地 MCP 传输与免 Node 打包策略
 - 锁定 `@modelcontextprotocol/sdk` 至 **v1.32.x** 主线，与 Zod v4 对齐。
 - 本仓仅暴露本地 **`stdio` MCP**（不暴露公网 HTTP MCP 或 OAuth 2.1 端点），共享 `src/modules/mcp/registry.ts`（30 个业务工具）与 `src/modules/mcp/resources.ts`（PDF Resources）。
-- `scripts/build-electron.mjs` 将 `scripts/mcp-stdio.ts` 编译为单文件 `resources/standalone/mcp-stdio.cjs`，并由打包后的应用内置 Node 运行时（`ELECTRON_RUN_AS_NODE=1`）直接执行，使最终用户无需在本机安装 Node.js 或 `pnpm` 即可接入 Cursor、Claude Code、Antigravity、Windsurf 等 AI 客户端。
+- `scripts/build-electron.mjs` 将 `scripts/mcp-stdio.ts` 编译为单文件并组装到 `.next/standalone/mcp-stdio.cjs`（打包阶段由 `scripts/electron-after-pack.cjs` 实体化复制到 `resources/standalone/mcp-stdio.cjs`），由应用内置 Node 运行时（`ELECTRON_RUN_AS_NODE=1`）直接执行，使最终用户无需在本机安装 Node.js 或 `pnpm` 即可接入 Cursor、Claude Code、Antigravity、Windsurf 等 AI 客户端。
 - `src/db/client.ts` 中的 `getMigrationsFolder()` 按 `DAYDOCK_MIGRATIONS_DIR` → `__dirname/drizzle` → `process.cwd()/drizzle` 顺序解析迁移目录，确保外部 MCP 客户端从任意工作目录拉起 `mcp-stdio.cjs` 并在 GUI 关闭时独立打开 PGlite 均能精准命中 `drizzle/`。
 
 ### 2. PostgreSQL 16 通用子集与 PGlite 跨进程所有权

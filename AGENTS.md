@@ -46,8 +46,10 @@ src/
 ├── db/                      # Drizzle schema、PGlite 客户端、跨进程锁与桥接
 ├── lib/                     # errors、crypto、logger、HTTP/文件名净化等基础能力
 ├── modules/                 # 领域服务与仓储；所有方法强制接收 ActorContext
-│   ├── auth/                # 本地单 Owner 初始化与 ActorContext 解析
-│   ├── storage/             # Local FS 适配器、staging → promote 与魔数校验
+│   ├── audit/       # 结构化脱敏操作审计日志写入与游标分页查询（audit_logs）
+│   ├── auth/        # 本地单 Owner 初始化与 ActorContext 解析
+│   ├── profile/     # 个人基础资料（全字段可选）+ AI 专属私密背景笔记
+│   ├── storage/     # Local FS 适配器、staging → promote 与魔数校验
 │   ├── mcp/                 # 工具注册表、stdio server、桥接与本地白名单导入
 │   ├── resumes/             # Markdown 解析、CSS AST 净化、PDF 文本提取与不可变快照
 │   ├── applications/        # 公司、投递、状态事件、沟通、笔试与面试轮次
@@ -96,7 +98,7 @@ tests/                       # Vitest 集成测试与 Playwright E2E / WCAG 2.2 
 - 上传采用暂存 → 校验 → 原子转正流程；必须同时校验字节数上限、MIME 白名单、文件头魔数与禁止类型（SVG/HTML/可执行脚本）。
 - 删除、替换、导入必须防路径穿越、Windows 保留名与符号链接逃逸；临时文件与失败任务应可清理。
 - 音频回放支持 HTTP Range，但路径解析仍需经过所有权与本地存储适配器，不得直接透传磁盘路径。
-- 本地 MCP `ingest_local_file` 默认关闭，只有显式配置 `LOCAL_INGEST_ALLOWED_DIRS` 才可用；在调用 `fs.*` 前通过字符串规则拦截 Windows UNC（`\\`、`//`）、设备路径（`\\?\`、`\\.\`）、ADS（`:`）与保留设备名，随后经 `realpath`、`O_RDONLY | O_NOFOLLOW` 与魔数校验防止 TOCTOU。
+- 本地 MCP `ingest_local_file` 默认关闭，只有显式配置 `LOCAL_INGEST_ALLOWED_DIRS` 才可用；在调用 `fs.*` 前通过字符串规则拦截 Windows UNC（`\\`、`//`）、设备路径（`\\?\`、`\\.\`）、ADS（`:`）、保留设备名与 `DAYDOCK_DATA_DIR` 内部目录，随后经 `realpath`、`O_RDONLY | O_NOFOLLOW` 与魔数校验防止 TOCTOU。
 
 ### 3.4 简历沙箱、MCP 与迁移安全
 
@@ -154,6 +156,7 @@ pnpm mcp:stdio        # 以源码方式启动本地 stdio MCP
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm test
 pnpm desktop:prepare
 pnpm desktop:pack
 ```
@@ -169,14 +172,14 @@ pnpm desktop:pack
 - [ADR 0001](docs/adr/0001-mcp-and-runtime.md)：MCP 协议、桌面打包与 PGlite 运行时决策记录。
 
 ### 与独立闭源云端仓的协同边界
-- **主从角色**：本仓（开源桌面版）是公共求职领域功能与工作台 UI 的主要研发源头；云端多用户版位于独立私有仓库。
-- **必须保持契约同步的内容**：
-  - `docs/portability-contract.md`（双方保持一致）
-  - `src/db/schema.ts` 与 `drizzle/` 中的 19 张核心业务表变更
-  - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`mcp/registry.ts`）及通用工作台页面/组件
+- **对等并列关系**：本仓（开源桌面版）与独立私有云端仓为完全平等、独立演进的双产品仓，无主从或先后之分；公共求职领域功能可在任意一仓开发，并按需双向同步。
+- **可双向同步且须保持契约一致的内容**：
+  - `docs/portability-contract.md`（双方保持完全一致）
+  - `src/db/schema.ts` 中的 19 张核心业务表定义（保持 PG 16 通用子集；**严禁直接拷贝对方的 `drizzle/` 迁移历史**，同步表定义后须在本仓独立运行 `pnpm db:generate`）
+  - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`audit`、`storage/{keys,assets}.ts`、`mcp/{registry,idempotency}.ts`）、`src/lib/*` 及通用工作台页面/组件；含环境差异的共享文件（如 `mcp/resources.ts`、`api/assets/[id]/stream`）同步核心逻辑时保留桌面端本地适配
 - **严禁跨仓同步的内容**：
-  - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、计费配额或生产域名引入本公开仓；
-  - 本仓的 `electron/`、`electron-builder.yml`、`scripts/*-electron*`、`src/db/pglite-lock.ts`、`src/modules/mcp/local-ingest.ts`、`.github/workflows/release.yml`、`README.md` 与本文件仅服务桌面版，不向云端仓搬运。
+  - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、OAuth 2.1、Remote HTTP MCP、计费配额、RLS 或生产域名引入本公开仓；
+  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,mcp-stdio,verify-runtime-bridge}.*`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/release.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
