@@ -4,6 +4,7 @@ import { ApplicationDetailWorkspace } from '@/components/applications/Applicatio
 import { getDb } from '@/db/client'
 import { getApplicationBundle } from '@/modules/applications/service'
 import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
+import { listApplicationSnapshots, listResumes } from '@/modules/resumes/service'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,8 +29,50 @@ export default async function ApplicationDetailPage({
     notFound()
   }
 
+  const [snapshots, masterResumePage] = await Promise.all([
+    listApplicationSnapshots(db, actor, id),
+    listResumes(db, actor, { includeArchived: false, limit: 50 }),
+  ])
+
+  const serializeArtifact = (a: (typeof snapshots)[number]['artifacts'][number]) => ({
+    id: a.id,
+    assetId: a.assetId,
+    artifactOrigin: a.artifactOrigin as
+      | 'actual_submitted_pdf'
+      | 'master_uploaded_pdf'
+      | 'derived_render_pdf',
+    sha256: a.sha256,
+    userVerified: a.userVerified,
+    isCurrent: a.isCurrent,
+    createdAt: a.createdAt.toISOString(),
+    originalName: a.originalName ?? undefined,
+    byteSize: a.byteSize ?? undefined,
+  })
+
   return (
     <ApplicationDetailWorkspace
+      initialSnapshots={snapshots.map((s) => ({
+        id: s.id,
+        sourceResumeId: s.sourceResumeId,
+        supersedesSnapshotId: s.supersedesSnapshotId,
+        sourceType: s.sourceType as 'markdown' | 'uploaded_pdf',
+        label: s.label,
+        intentSelected: s.intentSelected,
+        hasHtmlSnapshot: Boolean(s.htmlSnapshot),
+        extractionStatus: s.extractionStatus,
+        textSource: s.textSource,
+        isActive: s.isActive,
+        correctionReason: s.correctionReason,
+        createdAt: s.createdAt.toISOString(),
+        artifacts: s.artifacts.map(serializeArtifact),
+        currentArtifact: s.currentArtifact ? serializeArtifact(s.currentArtifact) : null,
+      }))}
+      masterResumes={masterResumePage.items.map((r) => ({
+        id: r.id,
+        title: r.title,
+        sourceType: r.sourceType,
+        intents: r.intents,
+      }))}
       initialBundle={{
         application: {
           id: bundle.application.id,

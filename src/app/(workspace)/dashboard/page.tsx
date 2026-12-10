@@ -1,7 +1,16 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
-import { and, count, eq } from 'drizzle-orm'
-import { ArrowRight, BookOpen, Briefcase, FileText, HelpCircle, Mic, Plug } from 'lucide-react'
+import { and, count, eq, isNotNull, isNull, ne, notExists, or } from 'drizzle-orm'
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  FileText,
+  HelpCircle,
+  Mic,
+  Plug,
+} from 'lucide-react'
 import { getDb } from '@/db/client'
 import {
   applications,
@@ -10,6 +19,8 @@ import {
   questionBank,
   recordings,
   resumes,
+  resumeSnapshotArtifacts,
+  resumeSnapshots,
 } from '@/db/schema'
 import { resolveWebActorFromSessionToken, SESSION_COOKIE_NAME } from '@/modules/auth/service'
 
@@ -32,6 +43,9 @@ export default async function DashboardPage() {
     [prepTotal],
     [questionTotal],
     [recordingTotal],
+    pendingPdfSnapshots,
+    lowTextResumes,
+    [unassignedRecordingCount],
   ] = await Promise.all([
     db
       .select({ value: count() })
@@ -57,6 +71,69 @@ export default async function DashboardPage() {
       .select({ value: count() })
       .from(recordings)
       .where(and(eq(recordings.userId, actor.userId), eq(recordings.isArchived, false))),
+    db
+      .select({
+        snapshotId: resumeSnapshots.id,
+        applicationId: resumeSnapshots.applicationId,
+        label: resumeSnapshots.label,
+        roleTitle: applications.roleTitle,
+      })
+      .from(resumeSnapshots)
+      .innerJoin(
+        applications,
+        and(
+          eq(applications.userId, actor.userId),
+          eq(applications.id, resumeSnapshots.applicationId),
+          eq(applications.isArchived, false),
+        ),
+      )
+      .where(
+        and(
+          eq(resumeSnapshots.userId, actor.userId),
+          eq(resumeSnapshots.isActive, true),
+          notExists(
+            db
+              .select({ id: resumeSnapshotArtifacts.id })
+              .from(resumeSnapshotArtifacts)
+              .where(
+                and(
+                  eq(resumeSnapshotArtifacts.userId, actor.userId),
+                  eq(resumeSnapshotArtifacts.snapshotId, resumeSnapshots.id),
+                  eq(resumeSnapshotArtifacts.isCurrent, true),
+                ),
+              ),
+          ),
+        ),
+      )
+      .limit(5),
+    db
+      .select({
+        id: resumes.id,
+        title: resumes.title,
+        extractionStatus: resumes.extractionStatus,
+      })
+      .from(resumes)
+      .where(
+        and(
+          eq(resumes.userId, actor.userId),
+          eq(resumes.isArchived, false),
+          eq(resumes.sourceType, 'uploaded_pdf'),
+          isNotNull(resumes.extractionStatus),
+          ne(resumes.extractionStatus, 'ok'),
+          or(isNull(resumes.textSource), ne(resumes.textSource, 'manual_override')),
+        ),
+      )
+      .limit(5),
+    db
+      .select({ value: count() })
+      .from(recordings)
+      .where(
+        and(
+          eq(recordings.userId, actor.userId),
+          eq(recordings.isArchived, false),
+          isNull(recordings.interviewId),
+        ),
+      ),
   ])
 
   const stats = [
@@ -68,6 +145,10 @@ export default async function DashboardPage() {
   ]
 
   const isEmpty = (applicationTotal?.value ?? 0) === 0 && (resumeTotal?.value ?? 0) === 0
+  const hasActionableReminders =
+    pendingPdfSnapshots.length > 0 ||
+    lowTextResumes.length > 0 ||
+    (unassignedRecordingCount?.value ?? 0) > 0
 
   return (
     <div className="space-y-8">
@@ -97,6 +178,78 @@ export default async function DashboardPage() {
           )
         })}
       </section>
+
+      {/* Actionable Reminders */}
+      {hasActionableReminders && (
+        <section
+          aria-label="待处理行动提醒"
+          className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <AlertCircle className="h-4 w-4 text-[var(--warning)]" />
+            <h2>待处理提醒</h2>
+          </div>
+
+          <div className="space-y-2">
+            {pendingPdfSnapshots.map((item) => (
+              <Link
+                key={item.snapshotId}
+                href={`/applications/${item.applicationId}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs transition-colors hover:border-[var(--border-strong)]"
+              >
+                <span>
+                  <strong className="font-medium text-amber-700 dark:text-amber-300">
+                    待补传 PDF
+                  </strong>{' '}
+                  · {item.roleTitle}（快照：{item.label}）
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent)]">
+                  立即补传 <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            ))}
+
+            {lowTextResumes.map((item) => (
+              <Link
+                key={item.id}
+                href={`/resumes/${item.id}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs transition-colors hover:border-[var(--border-strong)]"
+              >
+                <span>
+                  <strong className="font-medium text-amber-700 dark:text-amber-300">
+                    PDF 文本质量告警
+                  </strong>{' '}
+                  · {item.title}（{item.extractionStatus}）
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent)]">
+                  前往校对文本 <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            ))}
+
+            {(unassignedRecordingCount?.value ?? 0) > 0 && (
+              <Link
+                href="/recordings"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs transition-colors hover:border-[var(--border-strong)]"
+              >
+                <span>
+                  <strong className="font-medium text-[var(--text-primary)]">
+                    未关联录音箱
+                  </strong>{' '}
+                  · 有{' '}
+                  <span className="tabular-nums font-semibold">
+                    {unassignedRecordingCount?.value ?? 0}
+                  </span>{' '}
+                  条面试录音尚未绑定至具体面试轮次
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent)]">
+                  立即整理 <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Onboarding Cards */}
       {isEmpty && (

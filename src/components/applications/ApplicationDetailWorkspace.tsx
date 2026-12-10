@@ -4,9 +4,16 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight, FileText, MessageSquare, Mic, Plus, Save, Terminal } from 'lucide-react'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/db/schema'
+import {
+  ApplicationSnapshotCard,
+  type MasterResumeOption,
+  type SnapshotView,
+} from '@/components/resumes/ApplicationSnapshotCard'
 import { getStatusBadgeClass, getStatusLabel, STATUS_META } from './status'
 
 interface ApplicationBundleProps {
+  initialSnapshots: SnapshotView[]
+  masterResumes: MasterResumeOption[]
   initialBundle: {
     application: {
       id: string
@@ -75,7 +82,11 @@ interface ApplicationBundleProps {
   }
 }
 
-export function ApplicationDetailWorkspace({ initialBundle }: ApplicationBundleProps) {
+export function ApplicationDetailWorkspace({
+  initialBundle,
+  initialSnapshots,
+  masterResumes,
+}: ApplicationBundleProps) {
   const [app, setApp] = useState(initialBundle.application)
   const [events, setEvents] = useState(initialBundle.statusEvents)
   const [comms, setComms] = useState(initialBundle.communications)
@@ -249,6 +260,13 @@ export function ApplicationDetailWorkspace({ initialBundle }: ApplicationBundleP
           </div>
         )}
       </div>
+
+      {/* Immutable Submitted Resume Snapshot */}
+      <ApplicationSnapshotCard
+        applicationId={app.id}
+        initialSnapshots={initialSnapshots}
+        masterResumes={masterResumes}
+      />
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)]">

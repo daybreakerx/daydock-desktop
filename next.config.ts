@@ -3,7 +3,7 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   // Keep PGlite and native/WASM server packages external so Node resolves
   // PGlite's WASM & postgres.data assets cleanly in dev, build, and start.
-  serverExternalPackages: ['@electric-sql/pglite', 'archiver'],
+  serverExternalPackages: ['@electric-sql/pglite', 'archiver', 'unpdf', 'css-tree'],
   poweredByHeader: false,
   async headers() {
     return [
