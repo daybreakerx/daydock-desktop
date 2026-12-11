@@ -45,7 +45,8 @@ scripts/
 └── verify-runtime-bridge.ts # PGlite 锁与桥接验证
 .githooks/
 ├── pre-commit               # 提交前扫描 staged 改动与禁止入库路径
-└── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
+├── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
+└── post-commit              # 提交后把本地 .git 快照为 docs/git-snapshots/*.zip（永不阻断提交）
 .github/workflows/
 ├── ci.yml                   # main/PR 代码质量门禁（纯文档改动跳过重构建，不打 Release）
 ├── privacy-guard.yml        # main/PR 全量零依赖隐私与密钥门禁（含纯文档改动）
@@ -153,7 +154,7 @@ pnpm desktop:icons    # 重新生成 PNG / ICO 图标
 pnpm typecheck        # TypeScript 严格类型检查（electron/**/*.ts 已纳入）
 pnpm lint             # ESLint 检查
 pnpm privacy:check    # 全量扫描受 Git 跟踪文件的密钥与隐私泄露
-pnpm hooks:install    # 手动启用 .githooks/（pre-commit 与 pre-push）
+pnpm hooks:install    # 手动启用 .githooks/（pre-commit、pre-push 与 post-commit）
 pnpm test             # Vitest 集成测试
 pnpm test:e2e         # Playwright E2E 与 WCAG 2.2 AA 检查
 pnpm verify:bridge    # PGlite 所有权锁与 stdio MCP 并发桥接验证
@@ -190,7 +191,7 @@ pnpm desktop:pack
   - 公共业务模块（`profile`、`resumes`、`applications`、`recordings`、`prep`、`portability`、`audit`、`storage/{keys,assets}.ts`、`mcp/{registry,idempotency}.ts`）、`src/lib/*` 及通用工作台页面/组件；含环境差异的共享文件（如 `mcp/resources.ts`、`api/assets/[id]/stream`）同步核心逻辑时保留桌面端本地适配
 - **严禁跨仓同步的内容**：
   - 严禁把云端私有配置、认证（Better Auth / single-admin）、R2/Neon 驱动、OAuth 2.1、Remote HTTP MCP、计费配额、RLS 或生产域名引入本公开仓；
-  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`.githooks/`、`.gitattributes`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,install-git-hooks,mcp-stdio,privacy-guard,verify-runtime-bridge}.*`、`tests/privacy-guard.test.ts`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/{ci,privacy-guard,release}.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
+  - 本仓桌面独有文件（`electron/`、`electron-builder.yml`、`.githooks/{pre-commit,pre-push}`、`.gitattributes`、`scripts/{build-electron,dev-electron,electron-after-pack,generate-icons,install-git-hooks,mcp-stdio,privacy-guard,verify-runtime-bridge}.*`、`tests/privacy-guard.test.ts`、`src/db/{client,pglite-lock}.ts`、`src/config/data-dir.ts`、`src/modules/auth/`、`src/modules/storage/local.ts`、`src/modules/mcp/local-ingest.ts`、`src/app/api/internal/mcp-bridge/`、`src/app/api/assets/local-upload/`、`src/types/electron.d.ts`、`.github/workflows/{ci,privacy-guard,release}.yml`、`README.md`、`AGENTS.md`、`docs/architecture.md`、`docs/adr/`）不向云端仓搬运。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
