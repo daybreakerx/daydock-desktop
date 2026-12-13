@@ -27,9 +27,6 @@ data/
 .daydock-data/
 *.daydock.zip
 
-# Local .git snapshots (written by .githooks/post-commit, never committed)
-docs/git-snapshots/
-
 # Test & coverage outputs
 coverage/
 playwright-report/

@@ -46,7 +46,7 @@ scripts/
 .githooks/
 ├── pre-commit               # 提交前扫描 staged 改动与禁止入库路径
 ├── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
-└── post-commit              # 提交后把本地 .git 快照为 docs/git-snapshots/*.zip（永不阻断提交）
+└── post-commit              # 提交后可选触发父工作区出站 git bundle 刷新（独立克隆时静默跳过）
 .github/workflows/
 ├── ci.yml                   # main/PR 代码质量门禁（纯文档改动跳过重构建，不打 Release）
 ├── privacy-guard.yml        # main/PR 全量零依赖隐私与密钥门禁（含纯文档改动）

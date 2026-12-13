@@ -1,130 +1,17 @@
 #!/usr/bin/env sh
-# DayDock post-commit: 把当前 .git 目录快照成 zip，存到 docs/git-snapshots/。
-#
-# 设计约定：永不阻塞、永不失败。
-#   - 只保留最新一份快照，旧快照在成功后清理；
-#   - 任何异常只打印一行提醒，绝不影响 commit 的结果与退出码；
-#   - DAYDOCK_GIT_SNAPSHOT=0 可单次跳过，DAYDOCK_GIT_SNAPSHOT_KEEP=N 可改保留份数。
-set -u
-
-[ "${DAYDOCK_GIT_SNAPSHOT:-1}" = "0" ] && exit 0
+# 可选触发父工作区 git bundle 出站包刷新并按需推送 origin（永不阻断提交）。
+# 独立克隆运行（上级目录无同步脚本）时静默跳过。
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-[ -n "$REPO_ROOT" ] || exit 0
-
+PARENT_DIR="$(dirname "$REPO_ROOT")"
 REPO_NAME="$(basename "$REPO_ROOT")"
-SNAPSHOT_DIR="$REPO_ROOT/docs/git-snapshots"
-KEEP="${DAYDOCK_GIT_SNAPSHOT_KEEP:-1}"
-LOCK="$SNAPSHOT_DIR/.lock"
 
-warn() {
-  printf '[DayDock] .git 快照未生成（不影响提交）：%s\n' "$1" >&2
-}
-
-native_path() {
-  if command -v cygpath >/dev/null 2>&1; then
-    cygpath -w "$1" 2>/dev/null || printf '%s' "$1"
-  else
-    printf '%s' "$1"
-  fi
-}
-
-# 探测可用的打包器：优先 zip，其次 Windows 自带 bsdtar（-a 直接出 zip），再退到系统 bsdtar。
-pack() {
-  rm -f "$TEMP_FILE" 2>/dev/null || true
-
-  if command -v zip >/dev/null 2>&1; then
-    ( cd "$PACK_CWD" && zip -q -r -X "$(native_path "$TEMP_FILE")" "$PACK_TARGET" ) >/dev/null 2>&1
-    return $?
-  fi
-
-  for candidate in /c/Windows/System32/tar.exe tar bsdtar; do
-    if command -v "$candidate" >/dev/null 2>&1 &&
-      "$candidate" --version 2>/dev/null | grep -qi 'bsdtar'; then
-      ( cd "$PACK_CWD" && "$candidate" -a -cf "$(native_path "$TEMP_FILE")" "$PACK_TARGET" ) >/dev/null 2>&1
-      return $?
-    fi
-  done
-
-  return 127
-}
-
-if ! mkdir -p "$SNAPSHOT_DIR" 2>/dev/null; then
-  warn '无法创建目录 docs/git-snapshots'
-  exit 0
+if [ -f "$PARENT_DIR/scripts/make-bundle.mjs" ]; then
+  node "$PARENT_DIR/scripts/make-bundle.mjs" --repo="$REPO_NAME" --quiet >/dev/null 2>&1 || true
 fi
 
-# 轻量互斥：抢不到锁直接跳过本次，不排队。超过 60 秒的锁视为上次崩溃的残留。
-if [ -d "$LOCK" ]; then
-  now="$(date +%s 2>/dev/null || echo 0)"
-  slot="$(stat -c %Y "$LOCK" 2>/dev/null || echo 0)"
-  if [ "$now" -gt 0 ] && [ "$slot" -gt 0 ] && [ $((now - slot)) -lt 60 ]; then
-    warn '上一次快照仍在进行，本次跳过'
-    exit 0
-  fi
-  rmdir "$LOCK" 2>/dev/null || true
+if [ -f "$PARENT_DIR/scripts/push.mjs" ]; then
+  node "$PARENT_DIR/scripts/push.mjs" --cwd="$REPO_ROOT" --quiet || true
 fi
-
-if ! mkdir "$LOCK" 2>/dev/null; then
-  warn '无法获取快照锁，本次跳过'
-  exit 0
-fi
-trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT HUP INT TERM
-
-GIT_DIR_PATH="$(git rev-parse --git-dir 2>/dev/null)" || {
-  warn '无法定位 .git 目录'
-  exit 0
-}
-
-case "$GIT_DIR_PATH" in
-  /* | [A-Za-z]:[/\\]*)
-    PACK_CWD="$(dirname "$GIT_DIR_PATH")"
-    PACK_TARGET="$(basename "$GIT_DIR_PATH")"
-    ;;
-  *)
-    PACK_CWD="$REPO_ROOT"
-    PACK_TARGET="$GIT_DIR_PATH"
-    ;;
-esac
-
-if [ ! -d "$PACK_CWD/$PACK_TARGET" ]; then
-  warn ".git 目录不可读：$PACK_TARGET"
-  exit 0
-fi
-
-STAMP="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo snapshot)"
-TARGET="$SNAPSHOT_DIR/$REPO_NAME-git-$STAMP.zip"
-# 后缀必须是 .zip：bsdtar 的 -a 按最终扩展名决定压缩格式，写成 .tmp 会退化成未压缩 tar。
-TEMP_FILE="$TARGET.tmp.zip"
-
-if ! pack; then
-  rm -f "$TEMP_FILE" 2>/dev/null || true
-  warn '未找到可用的打包工具（zip 或 bsdtar）'
-  exit 0
-fi
-
-if [ ! -s "$TEMP_FILE" ]; then
-  rm -f "$TEMP_FILE" 2>/dev/null || true
-  warn '打包结果为空'
-  exit 0
-fi
-
-if ! mv -f "$TEMP_FILE" "$TARGET" 2>/dev/null; then
-  rm -f "$TEMP_FILE" 2>/dev/null || true
-  warn '无法写入 docs/git-snapshots'
-  exit 0
-fi
-
-if [ "$KEEP" -ge 1 ] 2>/dev/null; then
-  ls -1t "$SNAPSHOT_DIR"/*.zip 2>/dev/null | tail -n "+$((KEEP + 1))" | while IFS= read -r old; do
-    rm -f "$old" 2>/dev/null || true
-  done
-fi
-rm -f "$SNAPSHOT_DIR"/*.tmp.zip 2>/dev/null || true
-
-SIZE_BYTES="$(wc -c <"$TARGET" 2>/dev/null || echo 0)"
-SIZE_KB=$((SIZE_BYTES / 1024))
-
-printf '[DayDock] .git 快照已更新：docs/git-snapshots/%s（%s KB）\n' "$(basename "$TARGET")" "$SIZE_KB"
 
 exit 0
