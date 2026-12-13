@@ -1,13 +1,14 @@
 #!/usr/bin/env sh
-# 可选触发父工作区 git bundle 出站包刷新并按需推送 origin（永不阻断提交）。
-# 独立克隆运行（上级目录无同步脚本）时静默跳过。
+# 挂载在父工作区下各子仓库的 .githooks/post-commit：
+# - 仅当父工作区存在 scripts/make-bundle.mjs 时才生成出站包（开源独立克隆时静默跳过）
+# - 顺手推送当前子仓到 GitHub origin（若已配置）
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 PARENT_DIR="$(dirname "$REPO_ROOT")"
 REPO_NAME="$(basename "$REPO_ROOT")"
 
 if [ -f "$PARENT_DIR/scripts/make-bundle.mjs" ]; then
-  node "$PARENT_DIR/scripts/make-bundle.mjs" --repo="$REPO_NAME" --quiet >/dev/null 2>&1 || true
+  node "$PARENT_DIR/scripts/make-bundle.mjs" --repo="$REPO_NAME" --quiet || true
 fi
 
 if [ -f "$PARENT_DIR/scripts/push.mjs" ]; then
