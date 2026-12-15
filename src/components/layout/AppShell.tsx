@@ -83,7 +83,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
                   aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
                     active
-                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)] dark:text-[#64b5ff]'
+                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -142,7 +142,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
                         active
-                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)] dark:text-[#64b5ff]'
+                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >

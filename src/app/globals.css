@@ -23,6 +23,7 @@
   --text-muted: #66666b;
   --accent: #0066cc;
   --accent-hover: #0055b3;
+  --accent-text: #0066cc;
   --accent-soft: rgba(0, 102, 204, 0.1);
   --danger: #c92a20;
   --success: #167938;
@@ -44,6 +45,7 @@
     --text-muted: #98989f;
     --accent: #0070e0;
     --accent-hover: #005ec4;
+    --accent-text: #64b5ff;
     --accent-soft: rgba(64, 156, 255, 0.16);
     --danger: #ff6961;
     --success: #30d158;
@@ -65,6 +67,7 @@
   --text-muted: #98989f;
   --accent: #0070e0;
   --accent-hover: #005ec4;
+    --accent-text: #64b5ff;
   --accent-soft: rgba(64, 156, 255, 0.16);
   --danger: #ff6961;
   --success: #30d158;
@@ -96,9 +99,7 @@ body {
 }
 
 @layer base {
-  h1,
-  h2,
-  h3 {
+  :where(h1, h2, h3):not(.resume-paper *) {
     letter-spacing: -0.015em;
   }
 
@@ -126,6 +127,36 @@ body {
   main a[class*="rounded-xl"][class*="bg-[var(--bg-surface)]"]:not([role="dialog"]):not(.resume-paper):hover {
     box-shadow: var(--shadow-card-hover);
   }
+}
+
+
+@layer utilities {
+  :root.dark [class~="text-[var(--accent)]"],
+  :root.dark [class~="hover:text-[var(--accent)]"]:hover,
+  :root.dark .group:hover [class~="group-hover:text-[var(--accent)]"],
+  :root.dark [class~="file:text-[var(--accent)]"]::file-selector-button {
+    color: var(--accent-text);
+  }
+  :root.dark [class~="focus:border-[var(--accent)]"]:focus {
+    border-color: var(--accent-text);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) [class~="text-[var(--accent)]"],
+    :root:not(.light) [class~="hover:text-[var(--accent)]"]:hover,
+    :root:not(.light) .group:hover [class~="group-hover:text-[var(--accent)]"],
+    :root:not(.light) [class~="file:text-[var(--accent)]"]::file-selector-button {
+      color: var(--accent-text);
+    }
+    :root:not(.light) [class~="focus:border-[var(--accent)]"]:focus {
+      border-color: var(--accent-text);
+    }
+  }
+}
+
+.resume-paper h1,
+.resume-paper h2,
+.resume-paper h3 {
+  letter-spacing: normal;
 }
 
 /* Always preserve crisp white A4 paper background even in dark mode, while allowing custom theme text colors */
