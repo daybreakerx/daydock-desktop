@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { BrandMark } from './BrandMark'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
@@ -45,9 +46,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
       <aside className="hidden w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:flex">
         <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--text-primary)] text-xs font-bold text-[var(--bg-surface)]">
-              DD
-            </span>
+            <BrandMark size={28} />
             <span className="text-sm">DayDock</span>
           </Link>
           <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
@@ -94,7 +93,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
           />
           <aside className="relative z-10 flex w-64 flex-col bg-[var(--bg-surface)] shadow-xl">
             <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-              <span className="text-sm font-semibold">DayDock</span>
+              <span className="flex items-center gap-2 text-sm font-semibold"><BrandMark size={24} /><span>DayDock</span></span>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
