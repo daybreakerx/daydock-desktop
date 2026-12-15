@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useEscapeKey } from '@/lib/use-escape-key'
 import {
   AlertCircle,
   ExternalLink,
@@ -109,6 +110,8 @@ export function ApplicationSnapshotCard({
     'actual_submitted_pdf' | 'derived_render_pdf'
   >('actual_submitted_pdf')
   const [attaching, setAttaching] = useState(false)
+  useEscapeKey(showBindModal && !binding, () => setShowBindModal(false))
+  useEscapeKey(showAttachModal && !attaching, () => setShowAttachModal(false))
   const [attachError, setAttachError] = useState<string | null>(null)
 
   const activeSnapshot = snapshots.find((s) => s.isActive) ?? null
@@ -392,8 +395,18 @@ export function ApplicationSnapshotCard({
 
       {/* Bind / Supersede Modal */}
       {showBindModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !binding) setShowBindModal(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="绑定投递简历快照"
+            className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <h3 className="text-base font-semibold">
               {activeSnapshot ? '更正已绑定的投递简历' : '冻结并绑定投递简历'}
             </h3>
@@ -538,8 +551,18 @@ export function ApplicationSnapshotCard({
 
       {/* Attach PDF Artifact Modal */}
       {showAttachModal && activeSnapshot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !attaching) setShowAttachModal(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="补传快照 PDF 产物"
+            className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <h3 className="text-base font-semibold">补传快照 PDF 产物</h3>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
               补传仅向产物层追加一条 PDF 关联，不会篡改已冻结的 Markdown / HTML 快照正文。请如实选择 PDF 来源：

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { parseApiError, safeJson } from '@/lib/api-client'
+import { useEscapeKey } from '@/lib/use-escape-key'
 import {
   Building2,
   ChevronDown,
@@ -91,6 +92,7 @@ export function QuestionsWorkspace({
   const [tagsCsv, setTagsCsv] = useState('')
   const [occurrenceCompanyId, setOccurrenceCompanyId] = useState('')
   const [creating, setCreating] = useState(false)
+  useEscapeKey(showCreate && !creating, () => setShowCreate(false))
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const filtered = items.filter((item) => {
@@ -427,8 +429,18 @@ export function QuestionsWorkspace({
 
       {/* Create Question Modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !creating) setShowCreate(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="沉淀新面试题"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <h2 className="text-base font-semibold">沉淀新面试题</h2>
             <form onSubmit={handleCreate} className="mt-4 space-y-4">
               <div>

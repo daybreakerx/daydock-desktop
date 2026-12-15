@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { parseApiError, safeJson } from '@/lib/api-client'
-import { ArrowLeft, HelpCircle, Mic, Plus, Save, Upload } from 'lucide-react'
+import { HelpCircle, Mic, Plus, Save, Upload } from 'lucide-react'
 
 interface InterviewRecordingItem {
   id: string
@@ -191,15 +191,25 @@ export function InterviewDetailWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Link
-          href={`/applications/${applicationId}`}
-          className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> 返回投递详情
-        </Link>
-        <span className="text-xs text-[var(--text-muted)]">
-          第 {interview.roundNumber} 轮 · v{interview.version}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="面包屑导航" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          <Link href="/applications" className="hover:text-[var(--text-primary)]">
+            投递追踪
+          </Link>
+          <span aria-hidden="true">/</span>
+          <Link
+            href={`/applications/${applicationId}`}
+            className="hover:text-[var(--text-primary)]"
+          >
+            投递详情
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="font-medium text-[var(--text-primary)]">
+            第 {interview.roundNumber} 轮 · {interview.roundName}
+          </span>
+        </nav>
+        <span className="tabular-nums text-xs text-[var(--text-muted)]">
+          v{interview.version}
         </span>
       </div>
 

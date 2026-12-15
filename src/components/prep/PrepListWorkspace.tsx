@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { useEscapeKey } from '@/lib/use-escape-key'
 import {
   ArrowUpRight,
   BookOpen,
@@ -76,6 +77,7 @@ export function PrepListWorkspace({
   const [tagsCsv, setTagsCsv] = useState('')
   const [contentMd, setContentMd] = useState('')
   const [creating, setCreating] = useState(false)
+  useEscapeKey(showCreate && !creating, () => setShowCreate(false))
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const filtered = items.filter((item) => {
@@ -306,8 +308,18 @@ export function PrepListWorkspace({
 
       {/* Create Modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !creating) setShowCreate(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="新建备考资料"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <h2 className="text-base font-semibold">新建备考资料</h2>
             <form onSubmit={handleCreate} className="mt-4 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">

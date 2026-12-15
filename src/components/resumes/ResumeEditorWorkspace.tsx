@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/ui/ToastProvider'
+import { useEscapeKey } from '@/lib/use-escape-key'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -141,6 +142,7 @@ export function ResumeEditorWorkspace({
   const [showThemeDrawer, setShowThemeDrawer] = useState(false)
   const [customThemeName, setCustomThemeName] = useState('')
   const [savingTheme, setSavingTheme] = useState(false)
+  useEscapeKey(showThemeDrawer && resume.sourceType === 'markdown' && !savingTheme, () => setShowThemeDrawer(false))
   const [themeFeedback, setThemeFeedback] = useState<string | null>(null)
 
   const detectedIntents = useMemo(
@@ -666,8 +668,18 @@ export function ResumeEditorWorkspace({
 
       {/* Slide-Over Theme Preset & Scoped CSS Drawer */}
       {showThemeDrawer && resume.sourceType === 'markdown' && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-          <div className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingTheme) setShowThemeDrawer(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="主题预设与声明式排版"
+            className="flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
               <div>
                 <h2 className="text-sm font-semibold">主题预设与声明式排版</h2>

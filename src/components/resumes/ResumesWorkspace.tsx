@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
+import { useEscapeKey } from '@/lib/use-escape-key'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -113,6 +114,8 @@ export function ResumesWorkspace({
   const [pdfTitle, setPdfTitle] = useState('')
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [uploadingPdf, setUploadingPdf] = useState(false)
+  useEscapeKey(showMdModal && !creatingMd, () => setShowMdModal(false))
+  useEscapeKey(showPdfModal && !uploadingPdf, () => setShowPdfModal(false))
   const [pdfError, setPdfError] = useState<string | null>(null)
 
   const filtered = items.filter((item) => {
@@ -480,8 +483,18 @@ export function ResumesWorkspace({
 
       {/* Create Markdown Modal */}
       {showMdModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !creatingMd) setShowMdModal(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="新建 Markdown 简历母版"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">新建 Markdown 简历母版</h2>
               <button
@@ -553,8 +566,18 @@ export function ResumesWorkspace({
 
       {/* Upload PDF Modal */}
       {showPdfModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !uploadingPdf) setShowPdfModal(false)
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="上传成品 PDF 简历"
+            className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xl"
+          >
             <h2 className="text-base font-semibold">上传成品 PDF 简历</h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
               上传后系统会自动校验 PDF 魔数并提取纯文本供 AI Agent 读取；若为扫描件或字体加密，可在详情页直接手动补录 AI 可读文本。
