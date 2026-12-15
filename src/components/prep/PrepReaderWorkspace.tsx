@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/ToastProvider'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowLeft,
@@ -173,7 +175,10 @@ export function PrepReaderWorkspace({
   const [title, setTitle] = useState(initialMaterial.title)
   const [contentMd, setContentMd] = useState(initialMaterial.contentMd)
   const [tagsCsv, setTagsCsv] = useState(initialMaterial.tags.join(', '))
+  const toast = useToast()
   const [saving, setSaving] = useState(false)
+  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false)
+  const [archiving, setArchiving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [showRevisions, setShowRevisions] = useState(false)
@@ -231,6 +236,7 @@ export function PrepReaderWorkspace({
       setContentMd(data.material.contentMd)
       setTagsCsv(data.material.tags.join(', '))
       setFeedback(`已保存（v${data.material.version}）`)
+      toast.success(`已保存备考资料（v${data.material.version}）`)
       setMode('read')
     } catch {
       setErrorMsg('网络异常，保存失败')
@@ -239,24 +245,63 @@ export function PrepReaderWorkspace({
     }
   }
 
-  async function handleArchive() {
-    const ok = window.confirm('确认软归档这份备考资料？归档后不会物理删除，可在历史记录中保留。')
-    if (!ok) return
+  const isDirty =
+    title !== material.title ||
+    contentMd !== material.contentMd ||
+    tagsCsv !== material.tags.join(', ')
+
+  const saveRef = useRef(handleSave)
+  useEffect(() => {
+    saveRef.current = handleSave
+  })
+
+  useEffect(() => {
+    if (mode !== 'edit') return
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!saving) {
+          void saveRef.current()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mode, saving])
+
+  async function handleConfirmArchive() {
+    if (archiving) return
+    setArchiving(true)
     try {
       const res = await fetch(`/api/prep/${material.id}`, { method: 'DELETE' })
       if (res.ok) {
+        toast.success('已归档备考资料')
         router.push('/prep')
         router.refresh()
       } else {
         setErrorMsg('归档失败，请重试')
+        setConfirmArchiveOpen(false)
       }
     } catch {
       setErrorMsg('网络异常，归档失败，请重试')
+      setConfirmArchiveOpen(false)
+    } finally {
+      setArchiving(false)
     }
   }
 
   return (
     <div className="space-y-5">
+      <ConfirmDialog
+        open={confirmArchiveOpen}
+        title="归档备考资料"
+        description="确认软归档这份备考资料？归档后不会物理删除，仍会保留在历史记录中。"
+        confirmLabel="确认归档"
+        tone="danger"
+        busy={archiving}
+        onConfirm={handleConfirmArchive}
+        onCancel={() => setConfirmArchiveOpen(false)}
+      />
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -324,7 +369,7 @@ export function PrepReaderWorkspace({
 
           <button
             type="button"
-            onClick={handleArchive}
+            onClick={() => setConfirmArchiveOpen(true)}
             title="软归档此备考资料"
             className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
           >
@@ -426,7 +471,7 @@ export function PrepReaderWorkspace({
               onClick={handleSave}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
             >
-              <Save className="h-3.5 w-3.5" /> {saving ? '保存中…' : '保存更改'}
+              <Save className="h-3.5 w-3.5" /> {saving ? '保存中…' : isDirty ? '保存更改 *' : '保存更改'}
             </button>
           </div>
         </div>

@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { parseApiError, safeJson } from '@/lib/api-client'
-import { Download, Link2, Mic, Trash2, Upload } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, FileText, Link2, Loader2, Mic, Trash2, Upload } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/ToastProvider'
 
 export interface RecordingLibraryItem {
   id: string
@@ -48,7 +50,15 @@ export function RecordingsWorkspace({
   const [items, setItems] = useState(initialItems)
   const [filter, setFilter] = useState<'all' | 'unassigned'>('all')
   const [uploading, setUploading] = useState(false)
+  const toast = useToast()
   const [error, setError] = useState<string | null>(null)
+  const [pendingArchive, setPendingArchive] = useState<RecordingLibraryItem | null>(null)
+  const [archiving, setArchiving] = useState(false)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null)
+  const [detailsMap, setDetailsMap] = useState<
+    Record<string, { transcriptMd: string; aiSummaryMd: string }>
+  >({})
 
   const unassignedCount = items.filter((r) => !r.interviewId).length
   const visibleItems = filter === 'unassigned' ? items.filter((r) => !r.interviewId) : items
@@ -143,23 +153,74 @@ export function RecordingsWorkspace({
     }
   }
 
-  async function handleArchive(id: string) {
+  async function handleConfirmArchive() {
+    if (!pendingArchive || archiving) return
+    setArchiving(true)
     setError(null)
     try {
-      const res = await fetch(`/api/recordings/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/recordings/${pendingArchive.id}`, { method: 'DELETE' })
       if (!res.ok) {
         const data = await safeJson(res)
         setError(parseApiError(res, data, '归档录音失败').message)
+        setPendingArchive(null)
         return
       }
-      setItems((prev) => prev.filter((item) => item.id !== id))
+      setItems((prev) => prev.filter((item) => item.id !== pendingArchive.id))
+      toast.success(`已归档录音「${pendingArchive.title}」`)
+      setPendingArchive(null)
     } catch {
       setError('网络异常，归档录音失败')
+      setPendingArchive(null)
+    } finally {
+      setArchiving(false)
+    }
+  }
+
+  async function handleToggleTranscript(recId: string) {
+    if (expandedId === recId) {
+      setExpandedId(null)
+      return
+    }
+    setExpandedId(recId)
+    if (detailsMap[recId]) return
+    setLoadingDetailId(recId)
+    try {
+      const res = await fetch(`/api/recordings/${recId}`)
+      const data = await safeJson<{
+        recording?: { transcriptMd?: string; aiSummaryMd?: string }
+      }>(res)
+      if (res.ok && data?.recording) {
+        setDetailsMap((prev) => ({
+          ...prev,
+          [recId]: {
+            transcriptMd: data.recording?.transcriptMd ?? '',
+            aiSummaryMd: data.recording?.aiSummaryMd ?? '',
+          },
+        }))
+      } else {
+        toast.error('读取逐字稿失败，请稍后重试')
+        setExpandedId(null)
+      }
+    } catch {
+      toast.error('网络异常，读取逐字稿失败')
+      setExpandedId(null)
+    } finally {
+      setLoadingDetailId((cur) => (cur === recId ? null : cur))
     }
   }
 
   return (
     <div className="space-y-5">
+      <ConfirmDialog
+        open={Boolean(pendingArchive)}
+        title="归档面试录音"
+        description={`确认归档录音「${pendingArchive?.title ?? ''}」？归档后不会物理删除原始音频资产。`}
+        confirmLabel="确认归档"
+        tone="danger"
+        busy={archiving}
+        onConfirm={handleConfirmArchive}
+        onCancel={() => setPendingArchive(null)}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs">
           <button
@@ -267,7 +328,7 @@ export function RecordingsWorkspace({
 
                   <button
                     type="button"
-                    onClick={() => handleArchive(rec.id)}
+                    onClick={() => setPendingArchive(rec)}
                     aria-label="归档录音"
                     className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--danger)] hover:bg-red-500/10"
                   >
@@ -277,6 +338,56 @@ export function RecordingsWorkspace({
               </div>
 
               <audio controls preload="metadata" src={rec.streamUrl} className="mt-4 w-full" />
+
+              <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleTranscript(rec.id)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>{expandedId === rec.id ? '收起逐字稿与 AI 总结' : '查看逐字稿与 AI 总结'}</span>
+                  {expandedId === rec.id ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+
+                {expandedId === rec.id && (
+                  <div className="mt-3 space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 text-xs">
+                    {loadingDetailId === rec.id ? (
+                      <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>正在读取逐字稿内容…</span>
+                      </div>
+                    ) : (
+                      <>
+                        {detailsMap[rec.id]?.aiSummaryMd && (
+                          <div>
+                            <p className="font-medium text-[var(--text-primary)]">AI 复盘总结</p>
+                            <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[var(--text-secondary)]">
+                              {detailsMap[rec.id]?.aiSummaryMd}
+                            </p>
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-medium text-[var(--text-primary)]">逐字稿</p>
+                          {detailsMap[rec.id]?.transcriptMd ? (
+                            <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed text-[var(--text-secondary)]">
+                              {detailsMap[rec.id]?.transcriptMd}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[var(--text-muted)]">
+                              尚未写入逐字稿。可在关联的面试轮次详情页或通过 MCP 写入逐字稿与复盘。
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>

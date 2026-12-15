@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/ToastProvider'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -115,7 +117,11 @@ export function ResumeEditorWorkspace({
 
   // Shared state
   const [title, setTitle] = useState(initialResume.title)
+  const toast = useToast()
   const [saving, setSaving] = useState(false)
+  const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split')
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -209,6 +215,7 @@ export function ResumeEditorWorkspace({
       }
       setResume(data.resume)
       setMessage(`已保存（v${data.resume.version}）`)
+      toast.success(`简历已保存（v${data.resume.version}）`)
     } catch {
       setErrorMsg('网络异常或服务器响应解析失败，请稍后重试')
     } finally {
@@ -310,17 +317,51 @@ export function ResumeEditorWorkspace({
     }
   }
 
-  async function handleDeleteMaster() {
-    const ok = window.confirm(
-      '确认删除此简历母版？已冻结绑定到具体岗位的历史投递快照不会被影响。',
-    )
-    if (!ok) return
-    const res = await fetch(`/api/resumes/${resume.id}`, { method: 'DELETE' })
-    if (res.ok) {
-      router.push('/resumes')
-      router.refresh()
-    } else {
-      setErrorMsg('删除失败，请重试')
+  const isDirty =
+    resume.sourceType === 'markdown'
+      ? title !== resume.title ||
+        markdown !== (resume.markdownContent ?? '') ||
+        activeThemeId !== (resume.theme?.id ?? '')
+      : title !== resume.title ||
+        manualText !== (resume.extractedText ?? '') ||
+        intentsCsv !== resume.intents.join(', ')
+
+  const saveResumeRef = useRef(handleSaveResume)
+  useEffect(() => {
+    saveResumeRef.current = handleSaveResume
+  })
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!saving) {
+          void saveResumeRef.current()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [saving])
+
+  async function handleConfirmDeleteMaster() {
+    if (deleting) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/resumes/${resume.id}`, { method: 'DELETE' })
+      if (res.ok) {
+        toast.success('已删除简历母版')
+        router.push('/resumes')
+        router.refresh()
+      } else {
+        setErrorMsg('删除失败，请重试')
+        setConfirmDeleteOpen(false)
+      }
+    } catch {
+      setErrorMsg('网络异常，删除失败，请重试')
+      setConfirmDeleteOpen(false)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -329,6 +370,16 @@ export function ResumeEditorWorkspace({
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="删除简历母版"
+        description="确认删除此简历母版？已冻结绑定到具体岗位的历史投递快照不会被影响。"
+        confirmLabel="确认删除"
+        tone="danger"
+        busy={deleting}
+        onConfirm={handleConfirmDeleteMaster}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -406,7 +457,7 @@ export function ResumeEditorWorkspace({
 
           <button
             type="button"
-            onClick={handleDeleteMaster}
+            onClick={() => setConfirmDeleteOpen(true)}
             title="删除此母版（不影响已投递快照）"
             className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
           >
@@ -429,9 +480,45 @@ export function ResumeEditorWorkspace({
 
       {/* Markdown Split Workspace */}
       {resume.sourceType === 'markdown' ? (
-        <div className="grid gap-4 lg:grid-cols-2" style={{ minHeight: '76vh' }}>
-          {/* Left: Markdown Editor */}
-          <div className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+              {([
+                ['split', '双栏对照'],
+                ['edit', '专注编辑'],
+                ['preview', '全宽预览'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setViewMode(key)}
+                  className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
+                    viewMode === key
+                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+              {isDirty && (
+                <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-300">
+                  有未保存更改
+                </span>
+              )}
+              <span>⌘S / Ctrl+S 快速保存</span>
+            </div>
+          </div>
+
+          <div
+            className={`grid gap-4 ${viewMode === 'split' ? 'lg:grid-cols-2' : 'grid-cols-1'}`}
+            style={{ minHeight: '76vh' }}
+          >
+            {/* Left: Markdown Editor */}
+            {viewMode !== 'preview' && (
+            <div className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-muted)]">
               <span>Markdown 正文编辑器（零脚本执行安全解析）</span>
               <span className="tabular-nums">{markdown.length} 字符</span>
@@ -445,15 +532,20 @@ export function ResumeEditorWorkspace({
             />
           </div>
 
-          {/* Right: Live A4 Paper Preview */}
-          <ResumePaperPreview
-            markdown={markdown}
-            tokens={draftTokens}
-            scopedCss={draftScopedCss}
-            selectedIntent={effectiveIntent}
-            photoUrl={profilePhotoUrl}
-            title={title}
-          />
+            )}
+
+            {/* Right: Live A4 Paper Preview */}
+            {viewMode !== 'edit' && (
+            <ResumePaperPreview
+              markdown={markdown}
+              tokens={draftTokens}
+              scopedCss={draftScopedCss}
+              selectedIntent={effectiveIntent}
+              photoUrl={profilePhotoUrl}
+              title={title}
+            />
+            )}
+          </div>
         </div>
       ) : (
         /* Uploaded PDF Workspace */

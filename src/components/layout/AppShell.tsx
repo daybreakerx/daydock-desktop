@@ -1,9 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { BrandMark } from './BrandMark'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BookOpen,
   Briefcase,
@@ -18,6 +17,10 @@ import {
   User,
   X,
 } from 'lucide-react'
+import { ToastProvider } from '@/components/ui/ToastProvider'
+import { BrandMark } from './BrandMark'
+import { CommandPalette } from './CommandPalette'
+import { ThemeToggle } from './ThemeToggle'
 
 interface AppShellProps {
   children: React.ReactNode
@@ -39,130 +42,165 @@ const NAV_ITEMS = [
 export function AppShell({ children, displayName }: AppShellProps) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      } else if (e.key === 'Escape' && mobileOpen) {
+        setMobileOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileOpen])
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:flex">
-        <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-          <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-            <BrandMark size={28} />
-            <span className="text-sm">DayDock</span>
-          </Link>
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-            Desktop
-          </span>
-        </div>
-
-        <nav className="flex-1 space-y-0.5 px-2.5 py-3" aria-label="主导航">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
-                  active
-                    ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="border-t border-[var(--border-subtle)] p-3">
-          <div className="min-w-0 px-1">
-            <p className="truncate text-xs font-medium text-[var(--text-primary)]">{displayName}</p>
-            <p className="text-[11px] text-[var(--text-muted)]">本地桌面版 · 数据仅存本机</p>
+    <ToastProvider>
+      <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        {/* Desktop Sticky Sidebar */}
+        <aside className="hidden w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:sticky lg:top-0 lg:flex lg:h-screen">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
+            <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
+              <BrandMark size={28} />
+              <span className="text-sm">DayDock</span>
+            </Link>
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+              Desktop
+            </span>
           </div>
-        </div>
-      </aside>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/40"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 flex w-64 flex-col bg-[var(--bg-surface)] shadow-xl">
-            <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-              <span className="flex items-center gap-2 text-sm font-semibold"><BrandMark size={24} /><span>DayDock</span></span>
+          <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3" aria-label="主导航">
+            {NAV_ITEMS.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                    active
+                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+
+          <div className="shrink-0 border-t border-[var(--border-subtle)] p-3">
+            <div className="min-w-0 px-1">
+              <p className="truncate text-xs font-medium text-[var(--text-primary)]">{displayName}</p>
+              <p className="text-[11px] text-[var(--text-muted)]">本地桌面版 · 数据仅存本机</p>
+            </div>
+          </div>
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="导航菜单"
+              className="relative z-10 flex w-64 flex-col bg-[var(--bg-surface)] shadow-xl"
+            >
+              <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <BrandMark size={24} />
+                  <span>DayDock</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="关闭导航"
+                  className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
+                {NAV_ITEMS.map((item) => {
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${
+                        active
+                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  )
+                })}
+              </nav>
+            </aside>
+          </div>
+        )}
+
+        {/* Main Content */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 backdrop-blur-md lg:px-8">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="关闭导航"
-                className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                onClick={() => setMobileOpen(true)}
+                aria-label="打开导航"
+                className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] lg:hidden"
               >
-                <X className="h-4 w-4" />
+                <Menu className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="打开全局搜索与快速导航"
+                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">搜索公司、岗位、备考资料或题库…</span>
+                <span className="sm:hidden">搜索…</span>
+                <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium sm:inline">
+                  ⌘K
+                </kbd>
               </button>
             </div>
-            <nav className="flex-1 space-y-0.5 px-2.5 py-3">
-              {NAV_ITEMS.map((item) => {
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${
-                      active
-                        ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </Link>
-                )
-              })}
-            </nav>
-          </aside>
-        </div>
-      )}
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-4 backdrop-blur-sm lg:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="打开导航"
-              className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-muted)]">
-              <Search className="h-3.5 w-3.5" />
-              <span>搜索公司、岗位、备考资料或题库…</span>
-              <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium sm:inline">
-                ⌘K
-              </kbd>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Link
+                href="/settings"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                MCP 连接配置
+              </Link>
             </div>
-          </div>
+          </header>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/settings"
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-            >
-              MCP 连接配置
-            </Link>
-          </div>
-        </header>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
+            {children}
+          </main>
+        </div>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
-          {children}
-        </main>
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       </div>
-    </div>
+    </ToastProvider>
   )
 }

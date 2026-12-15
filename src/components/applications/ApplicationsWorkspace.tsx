@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ArrowUpRight, Briefcase, Plus, Search } from 'lucide-react'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/db/schema'
 import { parseApiError, safeJson } from '@/lib/api-client'
+import { useToast } from '@/components/ui/ToastProvider'
 import { getStatusBadgeClass, getStatusLabel, STATUS_META } from './status'
 
 export interface ApplicationListItem {
@@ -37,7 +38,9 @@ export function ApplicationsWorkspace({
   const [companies, setCompanies] = useState(initialCompanies)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [query, setQuery] = useState('')
+  const toast = useToast()
   const [showCreate, setShowCreate] = useState(false)
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
 
   const [companyMode, setCompanyMode] = useState<'existing' | 'new'>(
     initialCompanies.length > 0 ? 'existing' : 'new',
@@ -51,6 +54,46 @@ export function ApplicationsWorkspace({
   const [jdRawMd, setJdRawMd] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  async function handleQuickStatusChange(app: ApplicationListItem, nextStatus: ApplicationStatus) {
+    if (updatingStatusId || nextStatus === app.status) return
+    setUpdatingStatusId(app.id)
+    try {
+      const res = await fetch(`/api/applications/${app.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: nextStatus,
+          expectedVersion: app.version,
+        }),
+      })
+      const data = await safeJson<{
+        application?: { status: string; version: number; updatedAt: string }
+        error?: { code?: string; message?: string }
+      }>(res)
+      if (!res.ok || !data?.application) {
+        toast.error(parseApiError(res, data, '更新投递状态失败').message)
+        return
+      }
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === app.id
+            ? {
+                ...item,
+                status: data.application!.status,
+                version: data.application!.version,
+                updatedAt: data.application!.updatedAt,
+              }
+            : item,
+        ),
+      )
+      toast.success(`${app.companyName} · 状态已更新为「${getStatusLabel(nextStatus)}」`)
+    } catch {
+      toast.error('网络异常，状态更新失败')
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const filtered = items.filter((item) => {
     if (statusFilter !== 'all' && item.status !== statusFilter) return false
@@ -381,11 +424,25 @@ export function ApplicationsWorkspace({
                       </Link>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(app.status)}`}
+                      <select
+                        aria-label={`修改 ${app.companyName} ${app.roleTitle} 的投递状态`}
+                        value={app.status}
+                        disabled={updatingStatusId === app.id}
+                        onChange={(e) =>
+                          void handleQuickStatusChange(app, e.target.value as ApplicationStatus)
+                        }
+                        className={`cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-xs font-medium outline-none transition-opacity focus:ring-2 focus:ring-[var(--accent)]/40 disabled:opacity-60 ${getStatusBadgeClass(app.status)}`}
                       >
-                        {getStatusLabel(app.status)}
-                      </span>
+                        {APPLICATION_STATUSES.map((st) => (
+                          <option
+                            key={st}
+                            value={st}
+                            className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                          >
+                            {STATUS_META[st].label}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[var(--text-secondary)]">
                       {[app.channel, app.salaryRange].filter(Boolean).join(' · ') || '—'}

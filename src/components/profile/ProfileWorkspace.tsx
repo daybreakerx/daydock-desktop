@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/ToastProvider'
 import { parseApiError, safeJson } from '@/lib/api-client'
 import { Eye, EyeOff, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import type { AiContextNoteDto, UserProfileDto } from '@/modules/profile/service'
@@ -54,7 +56,9 @@ export function ProfileWorkspace({
   const [newVisible, setNewVisible] = useState(true)
   const [creatingNote, setCreatingNote] = useState(false)
   const [noteError, setNoteError] = useState<string | null>(null)
+  const toast = useToast()
   const [busyNoteId, setBusyNoteId] = useState<string | null>(null)
+  const [pendingArchiveNote, setPendingArchiveNote] = useState<{ id: string; title: string } | null>(null)
 
   function handleCategoryChange(cat: string) {
     setNewCategory(cat)
@@ -164,16 +168,30 @@ export function ProfileWorkspace({
         return
       }
       setNotes((prev) => prev.filter((n) => n.id !== id))
+      toast.success('已归档背景笔记')
     } catch {
       setNoteError('网络异常，归档背景笔记失败')
     } finally {
       setBusyNoteId((curr) => (curr === id ? null : curr))
+      setPendingArchiveNote(null)
     }
   }
 
   return (
     <div className="space-y-8">
       {/* Structured Profile (All Optional) */}
+      <ConfirmDialog
+        open={Boolean(pendingArchiveNote)}
+        title="归档背景笔记"
+        description={`确认归档笔记「${pendingArchiveNote?.title ?? ''}」？归档后将不再向 AI Agent 暴露。`}
+        confirmLabel="确认归档"
+        tone="danger"
+        busy={Boolean(pendingArchiveNote && busyNoteId === pendingArchiveNote.id)}
+        onConfirm={() => {
+          if (pendingArchiveNote) return handleArchiveNote(pendingArchiveNote.id)
+        }}
+        onCancel={() => setPendingArchiveNote(null)}
+      />
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -389,7 +407,7 @@ export function ProfileWorkspace({
                       <button
                         type="button"
                         disabled={busyNoteId === note.id}
-                        onClick={() => handleArchiveNote(note.id)}
+                        onClick={() => setPendingArchiveNote(note)}
                         className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-60"
                         aria-label="归档此笔记"
                       >
