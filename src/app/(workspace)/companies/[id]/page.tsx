@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, Globe } from 'lucide-react'
 import { getDb } from '@/db/client'
+import { getStatusLabel } from '@/components/applications/status'
+import { sanitizeExternalUrl } from '@/lib/api-client'
 import { getCompanyDetail } from '@/modules/applications/service'
 import { resolveLocalOwnerActor } from '@/modules/auth/service'
 
@@ -42,16 +44,20 @@ export default async function CompanyDetailPage({
                 .join(' · ') || '基础信息待完善'}
             </p>
           </div>
-          {detail.company.website && (
-            <a
-              href={detail.company.website}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              <Globe className="h-3.5 w-3.5" /> 公司官网
-            </a>
-          )}
+          {(() => {
+            const safeWebsite = sanitizeExternalUrl(detail.company.website)
+            if (!safeWebsite) return null
+            return (
+              <a
+                href={safeWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <Globe className="h-3.5 w-3.5" /> 公司官网
+              </a>
+            )
+          })()}
         </div>
 
         {detail.company.notesMd && (
@@ -88,7 +94,7 @@ export default async function CompanyDetailPage({
                 <div>
                   <p className="font-medium">{app.roleTitle}</p>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    状态：{app.status} · 更新于 {app.updatedAt.toISOString().slice(0, 10)}
+                    状态：{getStatusLabel(app.status)} · 更新于 {app.updatedAt.toISOString().slice(0, 10)}
                   </p>
                 </div>
                 <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)]" />

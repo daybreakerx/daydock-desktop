@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import { Download, Link2, Mic, Trash2, Upload } from 'lucide-react'
 
 export interface RecordingLibraryItem {
@@ -69,18 +70,18 @@ export function RecordingsWorkspace({
           byteSize: file.size,
         }),
       })
-      const presignData = (await presignRes.json()) as {
+      const presignData = await safeJson<{
         assetId?: string
-        upload?: { url: string }
-        error?: { message?: string }
-      }
-      if (!presignRes.ok || !presignData.assetId || !presignData.upload) {
-        throw new Error(presignData.error?.message ?? '获取上传凭证失败')
+        upload?: { url: string; headers?: Record<string, string> }
+        error?: { code?: string; message?: string }
+      }>(presignRes)
+      if (!presignRes.ok || !presignData?.assetId || !presignData.upload) {
+        throw new Error(parseApiError(presignRes, presignData, '获取上传凭证失败').message)
       }
 
       const putRes = await fetch(presignData.upload.url, {
         method: 'PUT',
-        headers: { 'Content-Type': mimeType },
+        headers: presignData.upload.headers ?? { 'Content-Type': mimeType },
         body: file,
       })
       if (!putRes.ok) {
@@ -121,24 +122,39 @@ export function RecordingsWorkspace({
   }
 
   async function handleAssignInterview(recording: RecordingLibraryItem, interviewId: string) {
-    const res = await fetch(`/api/recordings/${recording.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        expectedVersion: recording.version,
-        interviewId: interviewId || null,
-      }),
-    })
-    const data = (await res.json()) as { recording?: RecordingLibraryItem }
-    if (res.ok && data.recording) {
+    setError(null)
+    try {
+      const res = await fetch(`/api/recordings/${recording.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedVersion: recording.version,
+          interviewId: interviewId || null,
+        }),
+      })
+      const data = await safeJson<{ recording?: RecordingLibraryItem; error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !data?.recording) {
+        setError(parseApiError(res, data, '更新录音关联失败').message)
+        return
+      }
       setItems((prev) => prev.map((item) => (item.id === recording.id ? data.recording! : item)))
+    } catch {
+      setError('网络异常，更新录音关联失败')
     }
   }
 
   async function handleArchive(id: string) {
-    const res = await fetch(`/api/recordings/${id}`, { method: 'DELETE' })
-    if (res.ok) {
+    setError(null)
+    try {
+      const res = await fetch(`/api/recordings/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await safeJson(res)
+        setError(parseApiError(res, data, '归档录音失败').message)
+        return
+      }
       setItems((prev) => prev.filter((item) => item.id !== id))
+    } catch {
+      setError('网络异常，归档录音失败')
     }
   }
 

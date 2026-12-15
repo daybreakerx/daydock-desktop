@@ -25,6 +25,21 @@ import { resolveLocalOwnerActor } from '@/modules/auth/service'
 
 export const dynamic = 'force-dynamic'
 
+function formatExtractionStatusLabel(status: string | null): string {
+  switch (status) {
+    case 'low_text_warning':
+      return '提取文本偏少'
+    case 'empty_or_scanned':
+      return '疑似扫描件或空文本'
+    case 'failed':
+      return '解析失败'
+    case 'pending':
+      return '等待解析'
+    default:
+      return '需人工校对'
+  }
+}
+
 export default async function DashboardPage() {
   const db = await getDb()
   const actor = await resolveLocalOwnerActor(db)
@@ -214,7 +229,7 @@ export default async function DashboardPage() {
                   <strong className="font-medium text-amber-700 dark:text-amber-300">
                     PDF 文本质量告警
                   </strong>{' '}
-                  · {item.title}（{item.extractionStatus}）
+                  · {item.title}（{formatExtractionStatusLabel(item.extractionStatus)}）
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent)]">
                   前往校对文本 <ArrowRight className="h-3.5 w-3.5" />

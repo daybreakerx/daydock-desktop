@@ -41,7 +41,7 @@ type MarkdownBlock =
   | { type: 'heading'; level: 1 | 2 | 3; id?: string; text: string }
   | { type: 'code'; lang: string; code: string }
   | { type: 'quote'; lines: string[] }
-  | { type: 'list'; items: string[] }
+  | { type: 'list'; ordered: boolean; items: string[] }
   | { type: 'paragraph'; text: string }
 
 function parseSafePrepMarkdown(raw: string): {
@@ -102,13 +102,23 @@ function parseSafePrepMarkdown(raw: string): {
       continue
     }
 
-    if (/^(?:[-*+•]|\d+\.)\s+/.test(trimmed)) {
+    if (/^\d+\.\s+/.test(trimmed)) {
       const items: string[] = []
-      while (i < lines.length && /^(?:[-*+•]|\d+\.)\s+/.test((lines[i] ?? '').trim())) {
-        items.push((lines[i] ?? '').trim().replace(/^(?:[-*+•]|\d+\.)\s+/, ''))
+      while (i < lines.length && /^\d+\.\s+/.test((lines[i] ?? '').trim())) {
+        items.push((lines[i] ?? '').trim().replace(/^\d+\.\s+/, ''))
         i += 1
       }
-      blocks.push({ type: 'list', items })
+      blocks.push({ type: 'list', ordered: true, items })
+      continue
+    }
+
+    if (/^[-*+•]\s+/.test(trimmed)) {
+      const items: string[] = []
+      while (i < lines.length && /^[-*+•]\s+/.test((lines[i] ?? '').trim())) {
+        items.push((lines[i] ?? '').trim().replace(/^[-*+•]\s+/, ''))
+        i += 1
+      }
+      blocks.push({ type: 'list', ordered: false, items })
       continue
     }
 
@@ -502,14 +512,19 @@ export function PrepReaderWorkspace({
                           ))}
                         </blockquote>
                       )
-                    case 'list':
+                    case 'list': {
+                      const ListTag = block.ordered ? 'ol' : 'ul'
                       return (
-                        <ul key={idx} className="list-disc space-y-1.5 pl-5">
+                        <ListTag
+                          key={idx}
+                          className={`${block.ordered ? 'list-decimal' : 'list-disc'} space-y-1.5 pl-5`}
+                        >
                           {block.items.map((item, iIdx) => (
                             <li key={iIdx}>{renderInlineSegments(item)}</li>
                           ))}
-                        </ul>
+                        </ListTag>
                       )
+                    }
                     case 'paragraph':
                       return <p key={idx}>{renderInlineSegments(block.text)}</p>
                   }
@@ -519,7 +534,7 @@ export function PrepReaderWorkspace({
           </article>
 
           {/* Sticky Floating TOC */}
-          <aside className="sticky top-6 hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:block">
+          <aside className="sticky top-20 hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:block">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
               <List className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span>文档目录</span>

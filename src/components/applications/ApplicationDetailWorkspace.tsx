@@ -9,6 +9,7 @@ import {
   type MasterResumeOption,
   type SnapshotView,
 } from '@/components/resumes/ApplicationSnapshotCard'
+import { parseApiError, safeJson, safeRandomId } from '@/lib/api-client'
 import { getStatusBadgeClass, getStatusLabel, STATUS_META } from './status'
 
 interface ApplicationBundleProps {
@@ -104,6 +105,10 @@ export function ApplicationDetailWorkspace({
   const [commSummary, setCommSummary] = useState('')
   const [assessPlatform, setAssessPlatform] = useState('')
   const [assessPrompt, setAssessPrompt] = useState('')
+  const [submittingInterview, setSubmittingInterview] = useState(false)
+  const [submittingComm, setSubmittingComm] = useState(false)
+  const [submittingAssessment, setSubmittingAssessment] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   async function handleSaveApplication(newStatus?: ApplicationStatus) {
     setSaving(true)
@@ -121,15 +126,15 @@ export function ApplicationDetailWorkspace({
           notesMd: app.notesMd,
         }),
       })
-      const updated = (await res.json()) as typeof app & { error?: { message?: string } }
-      if (!res.ok || !updated.id) {
-        setSaveMessage(updated.error?.message ?? '保存失败，请刷新重试')
+      const updated = await safeJson<typeof app & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !updated?.id) {
+        setSaveMessage(parseApiError(res, updated, '保存失败，请刷新重试').message)
       } else {
         if (targetStatus !== app.status) {
           setEvents((prev) => [
             ...prev,
             {
-              id: crypto.randomUUID(),
+              id: safeRandomId('evt'),
               fromStatus: app.status,
               toStatus: targetStatus,
               note: null,
@@ -140,6 +145,8 @@ export function ApplicationDetailWorkspace({
         setApp(updated)
         setSaveMessage('已保存')
       }
+    } catch {
+      setSaveMessage('网络异常，保存失败，请稍后重试')
     } finally {
       setSaving(false)
     }
@@ -147,55 +154,86 @@ export function ApplicationDetailWorkspace({
 
   async function handleCreateInterview(e: React.FormEvent) {
     e.preventDefault()
-    const title = roundName.trim() || `第 ${interviews.length + 1} 轮面试`
-    const res = await fetch(`/api/applications/${app.id}/interviews`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roundName: title }),
-    })
-    const created = (await res.json()) as (typeof interviews)[number]
-    if (res.ok && created.id) {
+    if (submittingInterview) return
+    setSubmittingInterview(true)
+    setActionError(null)
+    try {
+      const title = roundName.trim() || `第 ${interviews.length + 1} 轮面试`
+      const res = await fetch(`/api/applications/${app.id}/interviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roundName: title }),
+      })
+      const created = await safeJson<(typeof interviews)[number] & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !created?.id) {
+        setActionError(parseApiError(res, created, '新增面试轮次失败').message)
+        return
+      }
       setInterviews((prev) => [...prev, created])
       setRoundName('')
+    } catch {
+      setActionError('网络异常，新增面试轮次失败')
+    } finally {
+      setSubmittingInterview(false)
     }
   }
 
   async function handleAddComm(e: React.FormEvent) {
     e.preventDefault()
-    if (!commSummary.trim()) return
-    const res = await fetch(`/api/applications/${app.id}/communications`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        channel: commChannel,
-        contactName: commContact.trim() || null,
-        summaryMd: commSummary.trim(),
-      }),
-    })
-    const created = (await res.json()) as (typeof comms)[number]
-    if (res.ok && created.id) {
+    if (!commSummary.trim() || submittingComm) return
+    setSubmittingComm(true)
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/applications/${app.id}/communications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel: commChannel,
+          contactName: commContact.trim() || null,
+          summaryMd: commSummary.trim(),
+        }),
+      })
+      const created = await safeJson<(typeof comms)[number] & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !created?.id) {
+        setActionError(parseApiError(res, created, '记录沟通内容失败').message)
+        return
+      }
       setComms((prev) => [created, ...prev])
       setCommContact('')
       setCommSummary('')
+    } catch {
+      setActionError('网络异常，记录沟通内容失败')
+    } finally {
+      setSubmittingComm(false)
     }
   }
 
   async function handleAddAssessment(e: React.FormEvent) {
     e.preventDefault()
-    if (!assessPrompt.trim()) return
-    const res = await fetch(`/api/applications/${app.id}/assessments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        platform: assessPlatform.trim() || null,
-        promptMd: assessPrompt.trim(),
-      }),
-    })
-    const created = (await res.json()) as (typeof assessments)[number]
-    if (res.ok && created.id) {
+    if (!assessPrompt.trim() || submittingAssessment) return
+    setSubmittingAssessment(true)
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/applications/${app.id}/assessments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: assessPlatform.trim() || null,
+          promptMd: assessPrompt.trim(),
+        }),
+      })
+      const created = await safeJson<(typeof assessments)[number] & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !created?.id) {
+        setActionError(parseApiError(res, created, '记录笔试测评失败').message)
+        return
+      }
       setAssessments((prev) => [created, ...prev])
       setAssessPlatform('')
       setAssessPrompt('')
+    } catch {
+      setActionError('网络异常，记录笔试测评失败')
+    } finally {
+      setSubmittingAssessment(false)
     }
   }
 
@@ -210,6 +248,12 @@ export function ApplicationDetailWorkspace({
         </Link>
         <span className="text-xs text-[var(--text-muted)]">版本 v{app.version}</span>
       </div>
+
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-[var(--danger)]">
+          {actionError}
+        </div>
+      )}
 
       {/* Header Card */}
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
@@ -230,8 +274,9 @@ export function ApplicationDetailWorkspace({
             <select
               aria-label="更新投递状态"
               value={app.status}
+              disabled={saving}
               onChange={(e) => handleSaveApplication(e.target.value as ApplicationStatus)}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium outline-none focus:border-[var(--accent)]"
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium outline-none focus:border-[var(--accent)] disabled:opacity-60"
             >
               {APPLICATION_STATUSES.map((st) => (
                 <option key={st} value={st}>
@@ -351,9 +396,10 @@ export function ApplicationDetailWorkspace({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+              disabled={submittingInterview}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
             >
-              <Plus className="h-3.5 w-3.5" /> 新增面试轮次
+              <Plus className="h-3.5 w-3.5" /> {submittingInterview ? '添加中…' : '新增面试轮次'}
             </button>
           </form>
 
@@ -421,9 +467,10 @@ export function ApplicationDetailWorkspace({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                disabled={submittingComm}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
               >
-                <Plus className="h-3.5 w-3.5" /> 添加沟通记录
+                <Plus className="h-3.5 w-3.5" /> {submittingComm ? '添加中…' : '添加沟通记录'}
               </button>
             </div>
           </form>
@@ -478,9 +525,10 @@ export function ApplicationDetailWorkspace({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                disabled={submittingAssessment}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
               >
-                <Plus className="h-3.5 w-3.5" /> 添加笔试记录
+                <Plus className="h-3.5 w-3.5" /> {submittingAssessment ? '添加中…' : '添加笔试记录'}
               </button>
             </div>
           </form>

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowUpRight, Briefcase, Plus, Search } from 'lucide-react'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '@/db/schema'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import { getStatusBadgeClass, getStatusLabel, STATUS_META } from './status'
 
 export interface ApplicationListItem {
@@ -81,19 +82,21 @@ export function ApplicationsWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: newCompanyName.trim() }),
         })
-        const compData = (await compRes.json()) as {
+        const compData = await safeJson<{
           id?: string
           name?: string
-          error?: { message?: string }
-        }
-        if (!compRes.ok || !compData.id) {
-          setError(compData.error?.message ?? '创建公司失败')
-          setSubmitting(false)
+          error?: { code?: string; message?: string }
+        }>(compRes)
+        if (!compRes.ok || !compData?.id) {
+          setError(parseApiError(compRes, compData, '创建公司失败').message)
           return
         }
         companyId = compData.id
         companyName = compData.name ?? newCompanyName.trim()
         setCompanies((prev) => [{ id: companyId, name: companyName }, ...prev])
+        // Prevent creating duplicate company if the following application creation fails and user retries
+        setCompanyMode('existing')
+        setSelectedCompanyId(companyId)
       }
 
       const appRes = await fetch('/api/applications', {
@@ -109,17 +112,16 @@ export function ApplicationsWorkspace({
           jdRawMd,
         }),
       })
-      const appData = (await appRes.json()) as {
+      const appData = await safeJson<{
         id?: string
         status?: string
         version?: number
         updatedAt?: string
         appliedAt?: string | null
-        error?: { message?: string }
-      }
-      if (!appRes.ok || !appData.id) {
-        setError(appData.error?.message ?? '创建投递失败')
-        setSubmitting(false)
+        error?: { code?: string; message?: string }
+      }>(appRes)
+      if (!appRes.ok || !appData?.id) {
+        setError(parseApiError(appRes, appData, '创建投递失败').message)
         return
       }
 
@@ -146,6 +148,8 @@ export function ApplicationsWorkspace({
       setSalaryRange('')
       setJdRawMd('')
       setShowCreate(false)
+    } catch {
+      setError('网络异常，创建投递失败，请稍后重试')
     } finally {
       setSubmitting(false)
     }
@@ -187,7 +191,7 @@ export function ApplicationsWorkspace({
         >
           全部 ({items.length})
         </button>
-        {(['applied', 'screening', 'written_test', 'interviewing', 'offer', 'rejected'] as const).map(
+        {APPLICATION_STATUSES.filter((st) => ['applied', 'screening', 'written_test', 'interviewing', 'offer', 'rejected'].includes(st) || items.some((i) => i.status === st)).map(
           (st) => {
             const cnt = items.filter((i) => i.status === st).length
             return (

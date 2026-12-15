@@ -144,6 +144,12 @@ export function ResumeEditorWorkspace({
   const [selectedIntent, setSelectedIntent] = useState<string>(
     detectedIntents[0] ?? resume.intents[0] ?? '',
   )
+  const effectiveIntent = useMemo(() => {
+    if (selectedIntent && detectedIntents.includes(selectedIntent)) {
+      return selectedIntent
+    }
+    return detectedIntents[0] ?? selectedIntent
+  }, [detectedIntents, selectedIntent])
 
   // Uploaded PDF mode state
   const [manualText, setManualText] = useState(initialResume.extractedText ?? '')
@@ -318,7 +324,7 @@ export function ResumeEditorWorkspace({
     }
   }
 
-  const intentQuery = selectedIntent ? `?intent=${encodeURIComponent(selectedIntent)}` : ''
+  const intentQuery = effectiveIntent ? `?intent=${encodeURIComponent(effectiveIntent)}` : ''
   const pdfStatusMeta = getStatusDescription(resume.extractionStatus)
 
   return (
@@ -351,7 +357,7 @@ export function ResumeEditorWorkspace({
               {detectedIntents.length > 0 && (
                 <select
                   aria-label="切换预览求职意向"
-                  value={selectedIntent}
+                  value={effectiveIntent}
                   onChange={(e) => setSelectedIntent(e.target.value)}
                   className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"
                 >
@@ -444,7 +450,7 @@ export function ResumeEditorWorkspace({
             markdown={markdown}
             tokens={draftTokens}
             scopedCss={draftScopedCss}
-            selectedIntent={selectedIntent}
+            selectedIntent={effectiveIntent}
             photoUrl={profilePhotoUrl}
             title={title}
           />

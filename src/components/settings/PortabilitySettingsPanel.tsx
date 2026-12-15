@@ -239,9 +239,7 @@ export function PortabilitySettingsPanel(props: {
       setImportStage(`2/3 正在上传 ${selectedFile.name}（${formatBytes(selectedFile.size)}）…`)
       const putRes = await fetch(created.upload.url, {
         method: 'PUT',
-        headers: {
-          'Content-Type': created.upload.headers['Content-Type'] ?? 'application/zip',
-        },
+        headers: created.upload.headers,
         body: selectedFile,
       })
       if (!putRes.ok) {

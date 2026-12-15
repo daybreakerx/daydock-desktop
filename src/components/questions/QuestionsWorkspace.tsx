@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import {
   Building2,
   ChevronDown,
@@ -75,6 +76,7 @@ export function QuestionsWorkspace({
   const [masteryFilter, setMasteryFilter] = useState<string>('all')
   const [companyFilter, setCompanyFilter] = useState<string>('all')
   const [masteryError, setMasteryError] = useState<string | null>(null)
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
 
   // Create modal
   const [showCreate, setShowCreate] = useState(false)
@@ -114,6 +116,8 @@ export function QuestionsWorkspace({
     item: QuestionListItemView,
     nextMastery: QuestionListItemView['mastery'],
   ) {
+    if (updatingId === item.id) return
+    setUpdatingId(item.id)
     setMasteryError(null)
     try {
       const res = await fetch(`/api/questions/${item.id}`, {
@@ -124,19 +128,21 @@ export function QuestionsWorkspace({
           mastery: nextMastery,
         }),
       })
-      const data = (await res.json()) as {
+      const data = await safeJson<{
         question?: QuestionListItemView
-        error?: { message?: string }
-      }
-      if (res.ok && data.question) {
+        error?: { code?: string; message?: string }
+      }>(res)
+      if (res.ok && data?.question) {
         setItems((prev) =>
           prev.map((q) => (q.id === item.id ? { ...q, ...data.question! } : q)),
         )
       } else {
-        setMasteryError(data.error?.message ?? '更新掌握度失败（可能发生版本冲突，请刷新页面）')
+        setMasteryError(parseApiError(res, data, '更新掌握度失败，请刷新页面后重试').message)
       }
     } catch {
       setMasteryError('网络异常，更新掌握度失败')
+    } finally {
+      setUpdatingId((curr) => (curr === item.id ? null : curr))
     }
   }
 
@@ -303,8 +309,8 @@ export function QuestionsWorkspace({
         <div className="space-y-3">
           {filtered.map((item) => {
             const isRevealed = !studyMode || Boolean(revealedIds[item.id])
-            const diffMeta = DIFFICULTY_META[item.difficulty]
-            const masteryMeta = MASTERY_META[item.mastery]
+            const diffMeta = DIFFICULTY_META[item.difficulty] ?? DIFFICULTY_META.medium
+            const masteryMeta = MASTERY_META[item.mastery] ?? MASTERY_META.unseen
 
             return (
               <div
@@ -338,6 +344,7 @@ export function QuestionsWorkspace({
 
                   <select
                     aria-label="切换题目掌握度"
+                    disabled={updatingId === item.id}
                     value={item.mastery}
                     onChange={(e) =>
                       handleMasteryChange(

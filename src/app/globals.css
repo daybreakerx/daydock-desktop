@@ -1,4 +1,14 @@
 @import "tailwindcss";
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) & {
+      @slot;
+    }
+  }
+}
 
 :root {
   --bg-canvas: #f8f9fa;
@@ -18,7 +28,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --bg-canvas: #0d0f12;
     --bg-surface: #14171c;
     --bg-subtle: #1c2028;
@@ -26,7 +36,7 @@
     --border-strong: #374151;
     --text-primary: #f3f4f6;
     --text-secondary: #9ca3af;
-    --text-muted: #6b7280;
+    --text-muted: #9ca3af;
     --accent: #3b82f6;
     --accent-hover: #60a5fa;
     --accent-soft: rgba(59, 130, 246, 0.14);
@@ -34,6 +44,23 @@
     --success: #34d399;
     --warning: #fbbf24;
   }
+}
+
+:root.dark {
+  --bg-canvas: #0d0f12;
+  --bg-surface: #14171c;
+  --bg-subtle: #1c2028;
+  --border-subtle: #262b35;
+  --border-strong: #374151;
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #9ca3af;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --danger: #f87171;
+  --success: #34d399;
+  --warning: #fbbf24;
 }
 
 * {
@@ -57,8 +84,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Always preserve crisp white A4 paper appearance even in dark mode */
+/* Always preserve crisp white A4 paper background even in dark mode, while allowing custom theme text colors */
 .resume-paper {
   background-color: #ffffff !important;
-  color: #111827 !important;
+  color: #111827;
 }

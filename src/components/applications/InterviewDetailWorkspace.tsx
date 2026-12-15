@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import { ArrowLeft, HelpCircle, Mic, Plus, Save, Upload } from 'lucide-react'
 
 interface InterviewRecordingItem {
@@ -103,13 +104,15 @@ export function InterviewDetailWorkspace({
           outcome: interview.outcome || null,
         }),
       })
-      const updated = (await res.json()) as typeof interview & { error?: { message?: string } }
-      if (!res.ok || !updated.id) {
-        setSaveMsg(updated.error?.message ?? '保存失败')
+      const updated = await safeJson<typeof interview & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !updated?.id) {
+        setSaveMsg(parseApiError(res, updated, '保存失败').message)
       } else {
         setInterview(updated)
         setSaveMsg('面试记录已保存')
       }
+    } catch {
+      setSaveMsg('网络异常，保存失败，请稍后重试')
     } finally {
       setSaving(false)
     }
@@ -132,18 +135,18 @@ export function InterviewDetailWorkspace({
           byteSize: file.size,
         }),
       })
-      const presignData = (await presignRes.json()) as {
+      const presignData = await safeJson<{
         assetId?: string
         upload?: { url: string; headers: Record<string, string> }
-        error?: { message?: string }
-      }
-      if (!presignRes.ok || !presignData.assetId || !presignData.upload) {
-        throw new Error(presignData.error?.message ?? '获取上传凭证失败')
+        error?: { code?: string; message?: string }
+      }>(presignRes)
+      if (!presignRes.ok || !presignData?.assetId || !presignData?.upload) {
+        throw new Error(parseApiError(presignRes, presignData, '获取上传凭证失败').message)
       }
 
       const putRes = await fetch(presignData.upload.url, {
         method: 'PUT',
-        headers: { 'Content-Type': mimeType },
+        headers: presignData.upload.headers,
         body: file,
       })
       if (!putRes.ok) {
@@ -153,9 +156,11 @@ export function InterviewDetailWorkspace({
       const completeRes = await fetch(`/api/assets/${presignData.assetId}/complete`, {
         method: 'POST',
       })
-      const completeData = (await completeRes.json()) as { error?: { message?: string } }
+      const completeData = await safeJson<{ error?: { code?: string; message?: string } }>(completeRes)
       if (!completeRes.ok) {
-        throw new Error(completeData.error?.message ?? '音频验真失败，请确认文件为真实音频格式')
+        throw new Error(
+          parseApiError(completeRes, completeData, '音频验真失败，请确认文件为真实音频格式').message,
+        )
       }
 
       const createRecRes = await fetch('/api/recordings', {
@@ -167,12 +172,12 @@ export function InterviewDetailWorkspace({
           title: file.name.replace(/\.[^.]+$/, ''),
         }),
       })
-      const recData = (await createRecRes.json()) as {
+      const recData = await safeJson<{
         recording?: InterviewRecordingItem
-        error?: { message?: string }
-      }
-      if (!createRecRes.ok || !recData.recording) {
-        throw new Error(recData.error?.message ?? '关联录音记录失败')
+        error?: { code?: string; message?: string }
+      }>(createRecRes)
+      if (!createRecRes.ok || !recData?.recording) {
+        throw new Error(parseApiError(createRecRes, recData, '关联录音记录失败').message)
       }
 
       setRecordings((prev) => [recData.recording!, ...prev])

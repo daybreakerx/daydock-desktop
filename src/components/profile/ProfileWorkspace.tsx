@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import { Eye, EyeOff, Plus, Save, ShieldAlert, Trash2 } from 'lucide-react'
 import type { AiContextNoteDto, UserProfileDto } from '@/modules/profile/service'
 
@@ -53,6 +54,7 @@ export function ProfileWorkspace({
   const [newVisible, setNewVisible] = useState(true)
   const [creatingNote, setCreatingNote] = useState(false)
   const [noteError, setNoteError] = useState<string | null>(null)
+  const [busyNoteId, setBusyNoteId] = useState<string | null>(null)
 
   function handleCategoryChange(cat: string) {
     setNewCategory(cat)
@@ -79,13 +81,15 @@ export function ProfileWorkspace({
           expectedVersion: profile.version,
         }),
       })
-      const data = (await res.json()) as { profile?: UserProfileDto; error?: { message?: string } }
-      if (!res.ok || !data.profile) {
-        setProfileMsg(data.error?.message ?? '保存失败，请刷新后重试')
+      const data = await safeJson<{ profile?: UserProfileDto; error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !data?.profile) {
+        setProfileMsg(parseApiError(res, data, '保存失败，请刷新后重试').message)
       } else {
         setProfile(data.profile)
         setProfileMsg('个人资料已保存')
       }
+    } catch {
+      setProfileMsg('网络异常，保存失败，请稍后重试')
     } finally {
       setSavingProfile(false)
     }
@@ -107,38 +111,63 @@ export function ProfileWorkspace({
           visibleToAgent: newVisible,
         }),
       })
-      const data = (await res.json()) as { note?: AiContextNoteDto; error?: { message?: string } }
-      if (!res.ok || !data.note) {
-        setNoteError(data.error?.message ?? '创建失败')
+      const data = await safeJson<{ note?: AiContextNoteDto; error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !data?.note) {
+        setNoteError(parseApiError(res, data, '创建失败').message)
       } else {
         setNotes((prev) => [data.note!, ...prev])
         setNewTitle('')
         setNewContent('')
       }
+    } catch {
+      setNoteError('网络异常，创建失败，请稍后重试')
     } finally {
       setCreatingNote(false)
     }
   }
 
   async function handleToggleVisibility(note: AiContextNoteDto) {
-    const res = await fetch(`/api/profile/context-notes/${note.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        visibleToAgent: !note.visibleToAgent,
-        expectedVersion: note.version,
-      }),
-    })
-    const data = (await res.json()) as { note?: AiContextNoteDto }
-    if (res.ok && data.note) {
+    if (busyNoteId === note.id) return
+    setBusyNoteId(note.id)
+    setNoteError(null)
+    try {
+      const res = await fetch(`/api/profile/context-notes/${note.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visibleToAgent: !note.visibleToAgent,
+          expectedVersion: note.version,
+        }),
+      })
+      const data = await safeJson<{ note?: AiContextNoteDto; error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !data?.note) {
+        setNoteError(parseApiError(res, data, '更新可见性失败').message)
+        return
+      }
       setNotes((prev) => prev.map((n) => (n.id === note.id ? data.note! : n)))
+    } catch {
+      setNoteError('网络异常，更新可见性失败')
+    } finally {
+      setBusyNoteId((curr) => (curr === note.id ? null : curr))
     }
   }
 
   async function handleArchiveNote(id: string) {
-    const res = await fetch(`/api/profile/context-notes/${id}`, { method: 'DELETE' })
-    if (res.ok) {
+    if (busyNoteId === id) return
+    setBusyNoteId(id)
+    setNoteError(null)
+    try {
+      const res = await fetch(`/api/profile/context-notes/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await safeJson(res)
+        setNoteError(parseApiError(res, data, '归档背景笔记失败').message)
+        return
+      }
       setNotes((prev) => prev.filter((n) => n.id !== id))
+    } catch {
+      setNoteError('网络异常，归档背景笔记失败')
+    } finally {
+      setBusyNoteId((curr) => (curr === id ? null : curr))
     }
   }
 
@@ -343,8 +372,9 @@ export function ProfileWorkspace({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        disabled={busyNoteId === note.id}
                         onClick={() => handleToggleVisibility(note)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-60"
                       >
                         {note.visibleToAgent ? (
                           <>
@@ -358,8 +388,9 @@ export function ProfileWorkspace({
                       </button>
                       <button
                         type="button"
+                        disabled={busyNoteId === note.id}
                         onClick={() => handleArchiveNote(note.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--danger)] hover:bg-red-500/10"
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-60"
                         aria-label="归档此笔记"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

@@ -374,14 +374,21 @@ export function ResumesWorkspace({
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => setShowMdModal(true)}
+              onClick={() => {
+                setMdError(null)
+                setShowMdModal(true)
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
             >
               <FileCode2 className="h-3.5 w-3.5" /> 新建 / 导入 Markdown
             </button>
             <button
               type="button"
-              onClick={() => setShowPdfModal(true)}
+              onClick={() => {
+                setPdfError(null)
+                setPdfFile(null)
+                setShowPdfModal(true)
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
             >
               <Upload className="h-3.5 w-3.5" /> 直接上传 PDF

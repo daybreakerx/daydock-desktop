@@ -357,7 +357,12 @@ export function ResumePaperPreview({
         className="relative flex-1 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3"
       >
         {previewMode === 'sandbox' ? (
-          <div className="mx-auto flex justify-center">
+          <div
+            className="mx-auto flex justify-center"
+            style={{
+              height: `${Math.round(A4_HEIGHT_PX * scale) + 16}px`,
+            }}
+          >
             <iframe
               title="简历安全沙箱预览"
               sandbox=""

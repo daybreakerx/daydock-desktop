@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, ShieldCheck } from 'lucide-react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 
 export interface AuditLogViewItem {
   id: string
@@ -28,23 +29,46 @@ export function SecurityAuditPanel(props: {
   const [nextCursor, setNextCursor] = useState<string | null>(props.initialNextCursor)
   const [eventPrefix, setEventPrefix] = useState('')
   const [logsBusy, setLogsBusy] = useState(false)
+  const [logsError, setLogsError] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
+  }, [])
 
   async function fetchAuditLogs(prefix: string, cursor: string | null, append: boolean) {
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
     setLogsBusy(true)
+    setLogsError(null)
     try {
       const params = new URLSearchParams({ limit: '30' })
       if (prefix) params.set('eventPrefix', prefix)
       if (cursor) params.set('cursor', cursor)
-      const res = await fetch(`/api/settings/security/audit-logs?${params.toString()}`)
-      if (!res.ok) return
-      const data = (await res.json()) as {
-        items: AuditLogViewItem[]
-        nextCursor: string | null
+      const res = await fetch(`/api/settings/security/audit-logs?${params.toString()}`, {
+        signal: controller.signal,
+      })
+      const data = await safeJson<{
+        items?: AuditLogViewItem[]
+        nextCursor?: string | null
+        error?: { code?: string; message?: string }
+      }>(res)
+      if (!res.ok || !data?.items) {
+        setLogsError(parseApiError(res, data, '加载审计日志失败').message)
+        return
       }
-      setLogs((prev) => (append ? [...prev, ...data.items] : data.items))
-      setNextCursor(data.nextCursor)
+      setLogs((prev) => (append ? [...prev, ...data.items!] : data.items!))
+      setNextCursor(data.nextCursor ?? null)
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return
+      setLogsError('网络异常，无法加载审计日志，请稍后重试。')
     } finally {
-      setLogsBusy(false)
+      if (abortRef.current === controller) {
+        setLogsBusy(false)
+      }
     }
   }
 
@@ -105,6 +129,12 @@ export function SecurityAuditPanel(props: {
           </div>
         </div>
 
+        {logsError && (
+          <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-[var(--danger)]">
+            {logsError}
+          </p>
+        )}
+
         <div className="mt-4 overflow-x-auto">
           {logs.length === 0 ? (
             <p className="py-6 text-center text-xs text-[var(--text-muted)]">
@@ -124,7 +154,7 @@ export function SecurityAuditPanel(props: {
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {logs.map((log) => (
                   <tr key={log.id} className="align-top">
-                    <td className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    <td suppressHydrationWarning className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                       {new Date(log.createdAt).toLocaleString('zh-CN')}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-3 font-mono text-[11px] font-medium">
