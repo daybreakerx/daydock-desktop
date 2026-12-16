@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic'
 const JSON_BODY_MAX_BYTES = 524_288
 
 const updatePrepMaterialSchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   title: z.string().trim().min(1).max(200).optional(),
   kind: z.string().trim().min(1).max(60).optional(),
   contentMd: z.string().max(300_000).optional(),

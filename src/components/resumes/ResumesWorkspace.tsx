@@ -131,10 +131,16 @@ export function ResumesWorkspace({
   async function handleImportMdFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    const text = await file.text()
-    setMdContent(text)
-    if (!mdTitle.trim()) {
-      setMdTitle(file.name.replace(/\.md$/i, ''))
+    try {
+      const text = await file.text()
+      setMdContent(text)
+      if (!mdTitle.trim()) {
+        setMdTitle(file.name.replace(/\.md$/i, ''))
+      }
+    } catch {
+      setMdError('读取本地 Markdown 文件失败，请重试')
+    } finally {
+      e.target.value = ''
     }
   }
 
@@ -370,7 +376,26 @@ export function ResumesWorkspace({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center">
           <FileText className="mx-auto h-9 w-9 text-[var(--text-muted)]" />
-          <h2 className="mt-3 text-base font-medium">还没有简历母版</h2>
+          {items.length > 0 ? (
+            <>
+              <h2 className="mt-3 text-base font-medium">没有匹配的简历母版</h2>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                当前搜索或来源筛选无结果，可重置筛选查看全部 {items.length} 份简历母版。
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setFilterType('all')
+                }}
+                className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                重置筛选
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-3 text-base font-medium">还没有简历母版</h2>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
             你可以直接导入现有的 `.md` 简历使用安全主题引擎实时排版并导出 A4 PDF，也可以零门槛直接上传自己的成品 PDF 简历供 AI Agent 了解背景。
           </p>
@@ -397,6 +422,8 @@ export function ResumesWorkspace({
               <Upload className="h-3.5 w-3.5" /> 直接上传 PDF
             </button>
           </div>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -546,8 +573,11 @@ export function ResumesWorkspace({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowMdModal(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  disabled={creatingMd}
+                  onClick={() => {
+                    if (!creatingMd) setShowMdModal(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>
@@ -615,8 +645,11 @@ export function ResumesWorkspace({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowPdfModal(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  disabled={uploadingPdf}
+                  onClick={() => {
+                    if (!uploadingPdf) setShowPdfModal(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>

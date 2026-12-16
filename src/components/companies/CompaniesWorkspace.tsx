@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowUpRight, Building2, Plus, Search } from 'lucide-react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 
 export interface CompanySummaryItem {
   id: string
@@ -45,7 +46,7 @@ export function CompaniesWorkspace({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || creating) return
     setCreating(true)
     setError(null)
     try {
@@ -60,11 +61,9 @@ export function CompaniesWorkspace({
           notesMd,
         }),
       })
-      const data = (await res.json()) as CompanySummaryItem & {
-        error?: { message?: string }
-      }
-      if (!res.ok || !data.id) {
-        setError(data.error?.message ?? '创建公司失败')
+      const data = await safeJson<CompanySummaryItem & { error?: { code?: string; message?: string } }>(res)
+      if (!res.ok || !data?.id) {
+        setError(parseApiError(res, data, '创建公司失败').message)
       } else {
         setItems((prev) => [data, ...prev])
         setName('')
@@ -74,6 +73,8 @@ export function CompaniesWorkspace({
         setNotesMd('')
         setShowForm(false)
       }
+    } catch {
+      setError('网络异常，创建公司失败，请稍后重试')
     } finally {
       setCreating(false)
     }
@@ -168,10 +169,28 @@ export function CompaniesWorkspace({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-10 text-center">
           <Building2 className="mx-auto h-7 w-7 text-[var(--text-muted)]" />
-          <p className="mt-3 text-sm font-medium">暂无公司档案</p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            新建目标公司或在创建投递时同步建档，后续多次投递可复用全部公司调研与面经。
-          </p>
+          {items.length > 0 ? (
+            <>
+              <p className="mt-3 text-sm font-medium">没有匹配的公司档案</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                当前搜索条件下无结果，可重置筛选查看全部 {items.length} 家公司。
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                重置筛选
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-sm font-medium">暂无公司档案</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                新建目标公司或在创建投递时同步建档，后续多次投递可复用全部公司调研与面经。
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

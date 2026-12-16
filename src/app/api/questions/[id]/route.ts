@@ -24,11 +24,11 @@ const occurrenceSchema = z.strictObject({
   companyId: z.string().uuid().nullable().optional(),
   interviewId: z.string().uuid().nullable().optional(),
   assessmentId: z.string().uuid().nullable().optional(),
-  occurredAt: z.string().datetime().nullable().optional(),
+  occurredAt: z.string().datetime({ offset: true }).nullable().optional(),
 })
 
 const updateQuestionSchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   questionMd: z.string().trim().min(1).max(20_000).optional(),
   answerMd: z.string().max(100_000).optional(),
   followUpsMd: z.string().max(50_000).optional(),

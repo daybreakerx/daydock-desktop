@@ -30,7 +30,7 @@ import {
   type ApplicationStatus,
 } from '@/db/schema'
 import { AppError } from '@/lib/errors'
-import { escapeLikePattern } from '@/lib/http'
+import { escapeLikePattern, formatCompositeCursor, parseCompositeCursor } from '@/lib/http'
 import type { ActorContext } from '@/modules/auth/types'
 
 const DEFAULT_PAGE_LIMIT = 20
@@ -214,20 +214,6 @@ function normalizeLimit(limit?: number | null): number {
     )
   }
   return limit
-}
-
-function parseCursor(cursor?: string | null): Date | null {
-  if (cursor === undefined || cursor === null || cursor === '') {
-    return null
-  }
-  if (typeof cursor !== 'string') {
-    throw new AppError(400, 'INVALID_CURSOR', 'cursor must be an ISO date string')
-  }
-  const parsed = new Date(cursor)
-  if (Number.isNaN(parsed.getTime())) {
-    throw new AppError(400, 'INVALID_CURSOR', 'cursor must be an ISO date string')
-  }
-  return parsed
 }
 
 function normalizeQuery(q?: string | null): string | undefined {
@@ -623,7 +609,7 @@ export async function listCompanies(
   options: ListCompaniesOptions = {},
 ): Promise<PaginatedResult<CompanyRow>> {
   const limit = normalizeLimit(options.limit)
-  const cursor = parseCursor(options.cursor)
+  const cursor = parseCompositeCursor(options.cursor)
   const q = normalizeQuery(options.q)
 
   const conditions: SQL[] = [eq(companies.userId, actor.userId)]
@@ -631,7 +617,15 @@ export async function listCompanies(
     conditions.push(eq(companies.isArchived, false))
   }
   if (cursor) {
-    conditions.push(lt(companies.updatedAt, cursor))
+    if (cursor.id) {
+      const cursorCond = or(
+        lt(companies.updatedAt, cursor.updatedAt),
+        and(eq(companies.updatedAt, cursor.updatedAt), lt(companies.id, cursor.id)),
+      )
+      if (cursorCond) conditions.push(cursorCond)
+    } else {
+      conditions.push(lt(companies.updatedAt, cursor.updatedAt))
+    }
   }
   if (q) {
     const pattern = escapeLikeSearch(q)
@@ -655,7 +649,7 @@ export async function listCompanies(
   const last = items[items.length - 1]
   return {
     items,
-    nextCursor: hasMore && last ? last.updatedAt.toISOString() : null,
+    nextCursor: hasMore && last ? formatCompositeCursor(last.updatedAt, last.id) : null,
     hasMore,
   }
 }
@@ -803,7 +797,7 @@ export async function listApplications(
   options: ListApplicationsOptions = {},
 ): Promise<PaginatedResult<ApplicationRow & { companyName: string }>> {
   const limit = normalizeLimit(options.limit)
-  const cursor = parseCursor(options.cursor)
+  const cursor = parseCompositeCursor(options.cursor)
   const q = normalizeQuery(options.q)
 
   if (options.companyId !== undefined) {
@@ -821,7 +815,15 @@ export async function listApplications(
     conditions.push(eq(applications.status, assertApplicationStatus(options.status)))
   }
   if (cursor) {
-    conditions.push(lt(applications.updatedAt, cursor))
+    if (cursor.id) {
+      const cursorCond = or(
+        lt(applications.updatedAt, cursor.updatedAt),
+        and(eq(applications.updatedAt, cursor.updatedAt), lt(applications.id, cursor.id)),
+      )
+      if (cursorCond) conditions.push(cursorCond)
+    } else {
+      conditions.push(lt(applications.updatedAt, cursor.updatedAt))
+    }
   }
   if (q) {
     const pattern = escapeLikeSearch(q)
@@ -868,7 +870,7 @@ export async function listApplications(
   const last = items[items.length - 1]
   return {
     items,
-    nextCursor: hasMore && last ? last.updatedAt.toISOString() : null,
+    nextCursor: hasMore && last ? formatCompositeCursor(last.updatedAt, last.id) : null,
     hasMore,
   }
 }

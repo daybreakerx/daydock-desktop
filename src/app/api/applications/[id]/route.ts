@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic'
 const isoDateTime = z.string().datetime({ offset: true })
 
 const updateApplicationSchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   companyId: z.string().uuid().optional(),
   roleTitle: z.string().trim().min(1).max(160).optional(),
   status: z.enum(APPLICATION_STATUSES).optional(),

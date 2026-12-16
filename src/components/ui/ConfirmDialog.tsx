@@ -28,6 +28,19 @@ export function ConfirmDialog({
   const titleId = useId()
   const descId = useId()
   const inFlightRef = useRef(false)
+  const cancelBtnRef = useRef<HTMLButtonElement>(null)
+  const previousActiveRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    previousActiveRef.current = document.activeElement as HTMLElement | null
+    const raf = requestAnimationFrame(() => cancelBtnRef.current?.focus())
+    return () => {
+      cancelAnimationFrame(raf)
+      if (previousActiveRef.current?.isConnected) previousActiveRef.current.focus()
+      previousActiveRef.current = null
+    }
+  }, [open])
 
   async function handleConfirmClick() {
     if (busy || inFlightRef.current) return
@@ -76,6 +89,7 @@ export function ConfirmDialog({
         </p>
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
+            ref={cancelBtnRef}
             type="button"
             disabled={busy}
             onClick={onCancel}

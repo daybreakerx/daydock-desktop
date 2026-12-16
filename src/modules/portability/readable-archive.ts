@@ -836,26 +836,39 @@ export async function createReadableArchiveStream(
   const photoDataUri = await resolveProfilePhotoDataUri(data, storage)
   const plan = buildArchiveEntries(data, photoDataUri, options)
 
+  let closed = false
   const passThrough = new PassThrough()
   const archive = archiver('zip', { zlib: { level: 6 } })
   archive.on('error', (err) => {
-    passThrough.destroy(err)
+    if (!closed) {
+      passThrough.destroy(err)
+    }
   })
   archive.pipe(passThrough)
-
   const webStream = new ReadableStream<Uint8Array>({
     start(controller) {
       passThrough.on('data', (chunk: Buffer) => {
-        controller.enqueue(new Uint8Array(chunk))
+        if (!closed) {
+          controller.enqueue(new Uint8Array(chunk))
+        }
       })
       passThrough.on('end', () => {
-        controller.close()
+        if (!closed) {
+          closed = true
+          controller.close()
+        }
       })
       passThrough.on('error', (err) => {
-        controller.error(err)
+        if (!closed) {
+          closed = true
+          controller.error(err)
+        }
       })
     },
     cancel() {
+      closed = true
+      passThrough.removeAllListeners()
+      passThrough.on('error', () => {})
       archive.abort()
       passThrough.destroy()
     },
@@ -865,19 +878,26 @@ export async function createReadableArchiveStream(
   void (async () => {
     try {
       for (const entry of plan.textEntries) {
+        if (closed) return
         archive.append(entry.content, { name: entry.archivePath })
       }
       for (const ref of plan.binaryRefs) {
+        if (closed) return
         try {
           const buf = await storage.getBuffer(ref.storageKey)
+          if (closed) return
           archive.append(buf, { name: ref.archivePath, store: true })
         } catch {
           // Never block human-readable export if a single optional storage blob is missing
         }
       }
-      await archive.finalize()
+      if (!closed) {
+        await archive.finalize()
+      }
     } catch (err) {
-      passThrough.destroy(err as Error)
+      if (!closed) {
+        passThrough.destroy(err as Error)
+      }
     }
   })()
 

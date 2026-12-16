@@ -17,7 +17,7 @@ import {
 export const dynamic = 'force-dynamic'
 
 const updateCompanySchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   name: z.string().trim().min(1).max(160).optional(),
   industry: z.string().max(120).nullable().optional(),
   size: z.string().max(80).nullable().optional(),

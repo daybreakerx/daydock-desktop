@@ -392,19 +392,27 @@ export async function completeAssetUpload(
     contentType: verifiedMime,
   })
 
-  const updatedRows = await db
-    .update(fileAssets)
-    .set({
-      storageKey: permanentKey,
-      mimeType: verifiedMime,
-      sha256,
-      uploadStatus: 'ready',
-      updatedAt: new Date(),
-    })
-    .where(and(eq(fileAssets.userId, actor.userId), eq(fileAssets.id, asset.id)))
-    .returning()
+  try {
+    const updatedRows = await db
+      .update(fileAssets)
+      .set({
+        storageKey: permanentKey,
+        mimeType: verifiedMime,
+        sha256,
+        uploadStatus: 'ready',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(fileAssets.userId, actor.userId), eq(fileAssets.id, asset.id)))
+      .returning()
 
-  return updatedRows[0]!
+    if (!updatedRows[0]) {
+      throw new AppError(404, 'ASSET_NOT_FOUND', 'Asset record disappeared during completion')
+    }
+    return updatedRows[0]
+  } catch (err) {
+    await storage.deleteObject(permanentKey).catch(() => {})
+    throw err
+  }
 }
 
 export async function getOwnedReadyAsset(db: AppDb, actor: ActorContext, assetId: string) {

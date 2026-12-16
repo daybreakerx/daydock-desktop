@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 const isoDateTime = z.string().datetime({ offset: true })
 
 const updateCommunicationSchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   occurredAt: isoDateTime.nullable().optional(),
   channel: z.string().max(80).nullable().optional(),
   contactRole: z.string().max(120).nullable().optional(),

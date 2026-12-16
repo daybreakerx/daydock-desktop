@@ -52,7 +52,7 @@ export async function GET(request: Request): Promise<Response> {
     const url = new URL(request.url)
 
     const page = await listApplications(db, actor, {
-      companyId: url.searchParams.get('companyId') ?? undefined,
+      companyId: url.searchParams.get('companyId')?.trim() || undefined,
       status: parseStatusParam(url.searchParams.get('status')),
       q: url.searchParams.get('q') ?? undefined,
       includeArchived: parseBooleanParam(url.searchParams.get('includeArchived')),

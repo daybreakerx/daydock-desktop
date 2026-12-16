@@ -10,7 +10,7 @@ import {
   recordings,
 } from '@/db/schema'
 import { AppError } from '@/lib/errors'
-import { escapeLikePattern } from '@/lib/http'
+import { escapeLikePattern, formatCompositeCursor, parseCompositeCursor } from '@/lib/http'
 import type { ActorContext } from '@/modules/auth/types'
 
 export const transcriptSegmentSchema = z.strictObject({
@@ -394,15 +394,24 @@ export async function listRecordings(
     assertUuid(options.interviewId, 'INTERVIEW_NOT_FOUND', 'Interview not found')
     conditions.push(eq(recordings.interviewId, options.interviewId))
   }
-  if (options.cursor) {
-    const cursorDate = new Date(options.cursor)
-    if (Number.isNaN(cursorDate.getTime())) {
-      throw new AppError(400, 'INVALID_CURSOR', 'cursor must be a valid ISO timestamp')
+  const parsedCursor = parseCompositeCursor(options.cursor)
+  if (parsedCursor) {
+    if (parsedCursor.id) {
+      const cursorCond = or(
+        lt(recordings.updatedAt, parsedCursor.updatedAt),
+        and(eq(recordings.updatedAt, parsedCursor.updatedAt), lt(recordings.id, parsedCursor.id)),
+      )
+      if (cursorCond) conditions.push(cursorCond)
+    } else {
+      conditions.push(lt(recordings.updatedAt, parsedCursor.updatedAt))
     }
-    conditions.push(lt(recordings.updatedAt, cursorDate))
   }
-  if (options.q?.trim()) {
-    const pattern = `%${escapeLikePattern(options.q.trim())}%`
+  const trimmedQ = options.q?.trim()
+  if (trimmedQ) {
+    if (trimmedQ.length > 120) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Search query must be 120 characters or fewer')
+    }
+    const pattern = `%${escapeLikePattern(trimmedQ)}%`
     const searchCondition = or(
       ilike(recordings.title, pattern),
       ilike(fileAssets.originalName, pattern),
@@ -440,7 +449,8 @@ export async function listRecordings(
 
   const hasMore = rows.length > limit
   const pageRows = hasMore ? rows.slice(0, limit) : rows
-  const nextCursor = hasMore ? pageRows[pageRows.length - 1]?.updatedAt.toISOString() ?? null : null
+  const lastRow = pageRows[pageRows.length - 1]
+  const nextCursor = hasMore && lastRow ? formatCompositeCursor(lastRow.updatedAt, lastRow.id) : null
 
   return {
     items: pageRows.map(mapRecordingListRow),

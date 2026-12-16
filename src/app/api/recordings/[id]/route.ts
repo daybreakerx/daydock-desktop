@@ -20,11 +20,11 @@ export const dynamic = 'force-dynamic'
 const JSON_BODY_MAX_BYTES = 524_288
 
 const updateRecordingSchema = z.strictObject({
-  expectedVersion: z.number().int(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   title: z.string().trim().min(1).max(240).optional(),
   interviewId: z.string().uuid().nullable().optional(),
-  recordedAt: z.string().datetime().nullable().optional(),
-  durationSec: z.number().int().nonnegative().nullable().optional(),
+  recordedAt: z.string().datetime({ offset: true }).nullable().optional(),
+  durationSec: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
   transcriptSegmentsJson: z.array(transcriptSegmentSchema).nullable().optional(),
   transcriptMd: z.string().optional(),
   clearSegments: z.boolean().optional(),

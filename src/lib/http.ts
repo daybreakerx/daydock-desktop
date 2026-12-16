@@ -54,10 +54,49 @@ export function jsonNoStore(
   })
 }
 
-export async function readBoundedJsonBody(
+export const PG_INT32_MAX = 2_147_483_647
+export const PG_INT32_MIN = -2_147_483_648
+
+const COMPOSITE_CURSOR_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface CompositeCursor {
+  updatedAt: Date
+  id: string | null
+}
+
+export function parseCompositeCursor(
+  raw?: string | null,
+): CompositeCursor | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const pipeIndex = trimmed.lastIndexOf('|')
+  if (pipeIndex > 0) {
+    const isoPart = trimmed.slice(0, pipeIndex)
+    const idPart = trimmed.slice(pipeIndex + 1)
+    const updatedAt = new Date(isoPart)
+    if (Number.isNaN(updatedAt.getTime()) || !COMPOSITE_CURSOR_UUID_RE.test(idPart)) {
+      throw new AppError(400, 'INVALID_CURSOR', 'cursor must be a valid ISO timestamp or timestamp|uuid')
+    }
+    return { updatedAt, id: idPart }
+  }
+  const updatedAt = new Date(trimmed)
+  if (Number.isNaN(updatedAt.getTime())) {
+    throw new AppError(400, 'INVALID_CURSOR', 'cursor must be a valid ISO timestamp')
+  }
+  return { updatedAt, id: null }
+}
+
+export function formatCompositeCursor(updatedAt: Date, id: string): string {
+  return `${updatedAt.toISOString()}|${id}`
+}
+
+export async function readBoundedTextBody(
   request: Request,
   maxBytes: number,
-): Promise<unknown> {
+  options?: { allowEmpty?: boolean },
+): Promise<string> {
   const declaredLen = request.headers.get('content-length')
   if (declaredLen !== null) {
     const parsedLen = Number(declaredLen)
@@ -68,6 +107,9 @@ export async function readBoundedJsonBody(
 
   const reader = request.body?.getReader()
   if (!reader) {
+    if (options?.allowEmpty) {
+      return ''
+    }
     throw new AppError(400, 'INVALID_JSON', 'Request body is required')
   }
 
@@ -87,7 +129,14 @@ export async function readBoundedJsonBody(
     }
   }
 
-  const rawText = Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+export async function readBoundedJsonBody(
+  request: Request,
+  maxBytes: number,
+): Promise<unknown> {
+  const rawText = await readBoundedTextBody(request, maxBytes)
   try {
     return JSON.parse(rawText)
   } catch {
@@ -96,6 +145,9 @@ export async function readBoundedJsonBody(
 }
 
 export function escapeLikePattern(input: string): string {
+  if (input.includes('\u0000')) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Search query contains invalid NUL character')
+  }
   return input.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 

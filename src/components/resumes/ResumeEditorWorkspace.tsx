@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/ui/ToastProvider'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import { useEscapeKey } from '@/lib/use-escape-key'
+import { useUnsavedChangesWarning } from '@/lib/use-unsaved-changes-warning'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -207,15 +209,23 @@ export function ResumeEditorWorkspace({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      const data = (await res.json()) as {
+      const data = await safeJson<{
         resume?: ResumeDetailView
-        error?: { message?: string }
-      }
-      if (!res.ok || !data.resume) {
-        setErrorMsg(data.error?.message ?? '保存失败，可能存在版本冲突，请刷新重试')
+        error?: { code?: string; message?: string }
+      }>(res)
+      if (!res.ok || !data?.resume) {
+        setErrorMsg(parseApiError(res, data, '保存失败，可能存在版本冲突，请刷新重试').message)
         return
       }
       setResume(data.resume)
+      setTitle(data.resume.title)
+      if (data.resume.sourceType === 'markdown') {
+        setMarkdown(data.resume.markdownContent ?? '')
+        setActiveThemeId(data.resume.theme?.id ?? '')
+      } else {
+        setManualText(data.resume.extractedText ?? '')
+        setIntentsCsv(data.resume.intents.join(', '))
+      }
       setMessage(`已保存（v${data.resume.version}）`)
       toast.success(`简历已保存（v${data.resume.version}）`)
     } catch {
@@ -328,6 +338,8 @@ export function ResumeEditorWorkspace({
         manualText !== (resume.extractedText ?? '') ||
         intentsCsv !== resume.intents.join(', ')
 
+  useUnsavedChangesWarning(isDirty)
+
   const saveResumeRef = useRef(handleSaveResume)
   useEffect(() => {
     saveResumeRef.current = handleSaveResume
@@ -432,6 +444,7 @@ export function ResumeEditorWorkspace({
 
               <a
                 href={`/api/resumes/${resume.id}/export-html${intentQuery}`}
+                title={isDirty ? '当前有未保存修改，导出前建议先保存母版' : undefined}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <Download className="h-3.5 w-3.5" /> 导出离线 HTML
@@ -441,6 +454,7 @@ export function ResumeEditorWorkspace({
                 href={`/api/resumes/${resume.id}/print${intentQuery}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                title={isDirty ? '当前有未保存修改，打印前建议先保存母版' : undefined}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <Printer className="h-3.5 w-3.5" /> 打印 / 导出 PDF
@@ -459,6 +473,7 @@ export function ResumeEditorWorkspace({
 
           <button
             type="button"
+            aria-label="删除简历母版"
             onClick={() => setConfirmDeleteOpen(true)}
             title="删除此母版（不影响已投递快照）"
             className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
@@ -689,8 +704,12 @@ export function ResumeEditorWorkspace({
               </div>
               <button
                 type="button"
-                onClick={() => setShowThemeDrawer(false)}
-                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                aria-label="关闭主题抽屉"
+                disabled={savingTheme}
+                onClick={() => {
+                  if (!savingTheme) setShowThemeDrawer(false)
+                }}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
               >
                 <X className="h-4 w-4" />
               </button>

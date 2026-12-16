@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { parseApiError, safeJson } from '@/lib/api-client'
 import {
   AlertTriangle,
   Archive,
@@ -124,6 +125,7 @@ export function PortabilitySettingsPanel(props: {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge')
   const [importBusy, setImportBusy] = useState(false)
+  const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [importStage, setImportStage] = useState<string | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [importSuccess, setImportSuccess] = useState<string | null>(null)
@@ -379,13 +381,27 @@ export function PortabilitySettingsPanel(props: {
   }
 
   async function handleCancelSession(sessionId: string) {
-    const res = await fetch(`/api/imports/${sessionId}`, { method: 'DELETE' })
-    if (res.ok) {
-      const data = (await res.json()) as { session: ImportSessionItem }
-      setSessions((prev) => prev.map((s) => (s.id === sessionId ? data.session : s)))
+    if (importBusy || cancelingId) return
+    setCancelingId(sessionId)
+    setImportError(null)
+    try {
+      const res = await fetch(`/api/imports/${sessionId}`, { method: 'DELETE' })
+      const data = await safeJson<{
+        session?: ImportSessionItem
+        error?: { code?: string; message?: string }
+      }>(res)
+      if (!res.ok || !data?.session) {
+        setImportError(parseApiError(res, data, '取消导入会话失败').message)
+        return
+      }
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? data.session! : s)))
       if (preflight?.session.id === sessionId) {
         setPreflight(null)
       }
+    } catch {
+      setImportError('网络异常，取消导入会话失败，请稍后重试')
+    } finally {
+      setCancelingId(null)
     }
   }
 
@@ -810,7 +826,7 @@ export function PortabilitySettingsPanel(props: {
                       {STATUS_LABELS[s.status] ?? s.status}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p suppressHydrationWarning className="text-[11px] text-[var(--text-muted)]">
                     创建于 {new Date(s.createdAt).toLocaleString('zh-CN')}
                     {s.errorMessage ? ` · 错误：${s.errorMessage}` : ''}
                   </p>
@@ -840,10 +856,11 @@ export function PortabilitySettingsPanel(props: {
                     )}
                     <button
                       type="button"
+                      disabled={importBusy || cancelingId === s.id}
                       onClick={() => handleCancelSession(s.id)}
-                      className="rounded-md border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--danger)] hover:bg-red-500/10"
+                      className="rounded-md border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-60"
                     >
-                      取消清理
+                      {cancelingId === s.id ? '清理中…' : '取消清理'}
                     </button>
                   </div>
                 )}

@@ -18,7 +18,7 @@ const addQuestionOccurrenceSchema = z.strictObject({
   companyId: z.string().uuid().nullable().optional(),
   interviewId: z.string().uuid().nullable().optional(),
   assessmentId: z.string().uuid().nullable().optional(),
-  occurredAt: z.string().datetime().nullable().optional(),
+  occurredAt: z.string().datetime({ offset: true }).nullable().optional(),
 })
 
 export async function POST(

@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
 const isoDateTime = z.string().datetime({ offset: true })
 
 const updateInterviewSchema = z.strictObject({
-  expectedVersion: z.number().int().positive(),
+  expectedVersion: z.number().int().min(1).max(2_147_483_647),
   qaItemsJson: z.array(z.unknown()).max(200).optional(),
   notesMd: z.string().max(100_000).optional(),
   reflectionMd: z.string().max(100_000).optional(),

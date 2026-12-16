@@ -508,6 +508,7 @@ export function ApplicationSnapshotCard({
                       <label className="inline-flex items-center gap-1.5">
                         <input
                           type="radio"
+                          name="bindOrigin"
                           checked={bindOrigin === 'actual_submitted_pdf'}
                           onChange={() => setBindOrigin('actual_submitted_pdf')}
                         />
@@ -516,6 +517,7 @@ export function ApplicationSnapshotCard({
                       <label className="inline-flex items-center gap-1.5">
                         <input
                           type="radio"
+                          name="bindOrigin"
                           checked={bindOrigin === 'derived_render_pdf'}
                           onChange={() => setBindOrigin('derived_render_pdf')}
                         />
@@ -531,8 +533,11 @@ export function ApplicationSnapshotCard({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowBindModal(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  disabled={binding}
+                  onClick={() => {
+                    if (!binding) setShowBindModal(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>
@@ -622,8 +627,11 @@ export function ApplicationSnapshotCard({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowAttachModal(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  disabled={attaching}
+                  onClick={() => {
+                    if (!attaching) setShowAttachModal(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>

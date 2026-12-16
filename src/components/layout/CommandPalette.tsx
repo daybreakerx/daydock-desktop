@@ -69,10 +69,12 @@ function CommandPaletteModal({ onClose }: { onClose: () => void }) {
   const [selectedIndex, setSelectedIndex] = useState(0)
 
   useEffect(() => {
+    const previousActive = document.activeElement as HTMLElement | null
     const raf = requestAnimationFrame(() => inputRef.current?.focus())
     return () => {
       cancelAnimationFrame(raf)
       abortRef.current?.abort()
+      if (previousActive?.isConnected) previousActive.focus()
     }
   }, [])
 

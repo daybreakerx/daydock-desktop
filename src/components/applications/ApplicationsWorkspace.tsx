@@ -389,10 +389,31 @@ export function ApplicationsWorkspace({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-10 text-center">
           <Briefcase className="mx-auto h-7 w-7 text-[var(--text-muted)]" />
-          <p className="mt-3 text-sm font-medium">暂无匹配的投递记录</p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            点击右上角「新建投递」录入第一份岗位 JD，或直接让 AI Agent 通过 MCP 写入。
-          </p>
+          {items.length > 0 ? (
+            <>
+              <p className="mt-3 text-sm font-medium">没有匹配的投递记录</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                当前搜索或状态筛选无结果，可重置筛选查看全部 {items.length} 条投递。
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setStatusFilter('all')
+                }}
+                className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                重置筛选
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-sm font-medium">暂无投递记录</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                点击右上角「新建投递」录入第一份岗位 JD，或直接让 AI Agent 通过 MCP 写入。
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">

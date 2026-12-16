@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 const isoDateTime = z.string().datetime({ offset: true })
 
 const createInterviewSchema = z.strictObject({
-  roundNumber: z.number().int().positive().optional(),
+  roundNumber: z.number().int().min(1).max(2_147_483_647).optional(),
   roundName: z.string().trim().min(1).max(160).optional(),
   scheduledAt: isoDateTime.nullable().optional(),
   format: z.string().max(80).nullable().optional(),

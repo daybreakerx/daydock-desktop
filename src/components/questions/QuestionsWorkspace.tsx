@@ -302,10 +302,33 @@ export function QuestionsWorkspace({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center">
           <HelpCircle className="mx-auto h-9 w-9 text-[var(--text-muted)]" />
-          <h2 className="mt-3 text-base font-medium">题库中暂无匹配题目</h2>
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-            每次面试复盘后，你可以手动录入高频问题，或直接让 AI Agent 阅读录音逐字稿并自动沉淀入库与关联溯源公司。
-          </p>
+          {items.length > 0 ? (
+            <>
+              <h2 className="mt-3 text-base font-medium">没有匹配的题目</h2>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                当前筛选或搜索条件下无结果，可一键重置筛选查看全部 {items.length} 道题目。
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setCategoryFilter('all')
+                  setMasteryFilter('all')
+                  setCompanyFilter('all')
+                }}
+                className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                重置筛选
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-3 text-base font-medium">题库中暂无题目</h2>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                每次面试复盘后，你可以手动录入高频问题，或直接让 AI Agent 阅读录音逐字稿并自动沉淀入库与关联溯源公司。
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -357,7 +380,11 @@ export function QuestionsWorkspace({
                     className={`rounded-full border border-transparent px-2.5 py-0.5 text-[11px] font-medium outline-none focus:border-[var(--accent)] ${masteryMeta.className}`}
                   >
                     {Object.entries(MASTERY_META).map(([k, meta]) => (
-                      <option key={k} value={k}>
+                      <option
+                        key={k}
+                        value={k}
+                        className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                      >
                         {meta.label}
                       </option>
                     ))}
@@ -570,8 +597,11 @@ export function QuestionsWorkspace({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreate(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)]"
+                  disabled={creating}
+                  onClick={() => {
+                    if (!creating) setShowCreate(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>

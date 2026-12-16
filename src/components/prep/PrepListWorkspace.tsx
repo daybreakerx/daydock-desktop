@@ -242,10 +242,31 @@ export function PrepListWorkspace({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center">
           <BookOpen className="mx-auto h-9 w-9 text-[var(--text-muted)]" />
-          <h2 className="mt-3 text-base font-medium">暂无匹配的备考资料</h2>
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-            你可以手动新建备考指南，或在桌面端 / Gemini Web 中让 AI Agent 读取你的简历、个人背景和目标 JD 后自动调用 MCP 生成专属面试备考文档。
-          </p>
+          {items.length > 0 ? (
+            <>
+              <h2 className="mt-3 text-base font-medium">没有匹配的备考资料</h2>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                当前搜索或范围筛选无结果，可一键重置筛选查看全部 {items.length} 份备考资料。
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setScopeFilter('all')
+                }}
+                className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                重置筛选
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-3 text-base font-medium">暂无备考资料</h2>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                你可以手动新建备考指南，或在桌面端 / Gemini Web 中让 AI Agent 读取你的简历、个人背景和目标 JD 后自动调用 MCP 生成专属面试备考文档。
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -453,8 +474,11 @@ export function PrepListWorkspace({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreate(false)}
-                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  disabled={creating}
+                  onClick={() => {
+                    if (!creating) setShowCreate(false)
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
                 >
                   取消
                 </button>

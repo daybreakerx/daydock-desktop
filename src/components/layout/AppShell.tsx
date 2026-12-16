@@ -48,6 +48,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setMobileOpen(false)
         setPaletteOpen((prev) => !prev)
       } else if (e.key === 'Escape' && mobileOpen) {
         setMobileOpen(false)

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AppDb } from '@/db/client'
 import { aiContextNotes, fileAssets, userProfiles } from '@/db/schema'
 import { AppError } from '@/lib/errors'
-import { escapeLikePattern } from '@/lib/http'
+import { escapeLikePattern, PG_INT32_MAX, PG_INT32_MIN } from '@/lib/http'
 import type { ActorContext } from '@/modules/auth/types'
 
 export const AI_CONTEXT_CATEGORIES = [
@@ -21,18 +21,37 @@ export type AiContextCategory = (typeof AI_CONTEXT_CATEGORIES)[number]
 
 const DEFAULT_TIMEZONE = 'Asia/Shanghai'
 
+const safeOptionalHttpUrlSchema = z
+  .string()
+  .max(500)
+  .refine(
+    (val) => {
+      const trimmed = val.trim()
+      if (!trimmed) return true
+      try {
+        const parsed = new URL(trimmed)
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      } catch {
+        return false
+      }
+    },
+    { message: 'URL must use http:// or https:// protocol' },
+  )
+  .nullable()
+  .optional()
+
 const updateProfileSchema = z.strictObject({
-  fullName: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
-  email: z.string().nullable().optional(),
-  githubUrl: z.string().nullable().optional(),
-  websiteUrl: z.string().nullable().optional(),
-  educationSummary: z.string().nullable().optional(),
-  honorsSummary: z.string().nullable().optional(),
+  fullName: z.string().max(120).nullable().optional(),
+  phone: z.string().max(40).nullable().optional(),
+  email: z.string().max(160).nullable().optional(),
+  githubUrl: safeOptionalHttpUrlSchema,
+  websiteUrl: safeOptionalHttpUrlSchema,
+  educationSummary: z.string().max(10_000).nullable().optional(),
+  honorsSummary: z.string().max(10_000).nullable().optional(),
   photoAssetId: z.string().uuid().nullable().optional(),
-  timezone: z.string().nullable().optional(),
+  timezone: z.string().max(64).nullable().optional(),
   extraJson: z.record(z.string(), z.unknown()).nullable().optional(),
-  expectedVersion: z.number().int(),
+  expectedVersion: z.number().int().min(1).max(PG_INT32_MAX),
 })
 
 const createAiContextNoteSchema = z.strictObject({
@@ -40,7 +59,7 @@ const createAiContextNoteSchema = z.strictObject({
   category: z.enum(AI_CONTEXT_CATEGORIES),
   contentMd: z.string().max(100_000),
   visibleToAgent: z.boolean().optional(),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(PG_INT32_MIN).max(PG_INT32_MAX).optional(),
 })
 
 const updateAiContextNoteSchema = z.strictObject({
@@ -48,8 +67,8 @@ const updateAiContextNoteSchema = z.strictObject({
   category: z.enum(AI_CONTEXT_CATEGORIES).optional(),
   contentMd: z.string().max(100_000).optional(),
   visibleToAgent: z.boolean().optional(),
-  sortOrder: z.number().int().optional(),
-  expectedVersion: z.number().int(),
+  sortOrder: z.number().int().min(PG_INT32_MIN).max(PG_INT32_MAX).optional(),
+  expectedVersion: z.number().int().min(1).max(PG_INT32_MAX),
 })
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
@@ -283,6 +302,9 @@ export async function listAiContextNotes(
 
   const q = options.q?.trim()
   if (q) {
+    if (q.length > 120) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Search query must be 120 characters or fewer')
+    }
     const pattern = `%${escapeLikePattern(q)}%`
     const searchCondition = or(
       ilike(aiContextNotes.title, pattern),
@@ -390,11 +412,7 @@ export async function updateAiContextNote(
   )
 
   if (!isUuid(id)) {
-    throw new AppError(
-      409,
-      'VERSION_CONFLICT',
-      'AI context note was not found or expectedVersion did not match current record version',
-    )
+    throw new AppError(404, 'NOTE_NOT_FOUND', 'AI context note not found')
   }
 
   const now = new Date()

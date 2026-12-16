@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/ui/ToastProvider'
+import { useUnsavedChangesWarning } from '@/lib/use-unsaved-changes-warning'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
@@ -250,6 +251,8 @@ export function PrepReaderWorkspace({
     contentMd !== material.contentMd ||
     tagsCsv !== material.tags.join(', ')
 
+  useUnsavedChangesWarning(isDirty)
+
   const saveRef = useRef(handleSave)
   useEffect(() => {
     saveRef.current = handleSave
@@ -369,6 +372,7 @@ export function PrepReaderWorkspace({
 
           <button
             type="button"
+            aria-label="归档备考资料"
             onClick={() => setConfirmArchiveOpen(true)}
             title="软归档此备考资料"
             className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseApiError, safeJson } from '@/lib/api-client'
 import { ChevronDown, ChevronUp, Download, FileText, Link2, Loader2, Mic, Trash2, Upload } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -56,6 +56,19 @@ export function RecordingsWorkspace({
   const [archiving, setArchiving] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null)
+  const [assigningId, setAssigningId] = useState<string | null>(null)
+  const detailAbortRef = useRef<AbortController | null>(null)
+  const expandedIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    expandedIdRef.current = expandedId
+  }, [expandedId])
+
+  useEffect(() => {
+    return () => {
+      detailAbortRef.current?.abort()
+    }
+  }, [])
   const [detailsMap, setDetailsMap] = useState<
     Record<string, { transcriptMd: string; aiSummaryMd: string }>
   >({})
@@ -132,6 +145,8 @@ export function RecordingsWorkspace({
   }
 
   async function handleAssignInterview(recording: RecordingLibraryItem, interviewId: string) {
+    if (assigningId === recording.id) return
+    setAssigningId(recording.id)
     setError(null)
     try {
       const res = await fetch(`/api/recordings/${recording.id}`, {
@@ -150,6 +165,8 @@ export function RecordingsWorkspace({
       setItems((prev) => prev.map((item) => (item.id === recording.id ? data.recording! : item)))
     } catch {
       setError('网络异常，更新录音关联失败')
+    } finally {
+      setAssigningId((cur) => (cur === recording.id ? null : cur))
     }
   }
 
@@ -178,17 +195,22 @@ export function RecordingsWorkspace({
 
   async function handleToggleTranscript(recId: string) {
     if (expandedId === recId) {
+      detailAbortRef.current?.abort()
       setExpandedId(null)
       return
     }
+    detailAbortRef.current?.abort()
     setExpandedId(recId)
     if (detailsMap[recId]) return
+    const controller = new AbortController()
+    detailAbortRef.current = controller
     setLoadingDetailId(recId)
     try {
-      const res = await fetch(`/api/recordings/${recId}`)
+      const res = await fetch(`/api/recordings/${recId}`, { signal: controller.signal })
       const data = await safeJson<{
         recording?: { transcriptMd?: string; aiSummaryMd?: string }
       }>(res)
+      if (controller.signal.aborted) return
       if (res.ok && data?.recording) {
         setDetailsMap((prev) => ({
           ...prev,
@@ -197,13 +219,16 @@ export function RecordingsWorkspace({
             aiSummaryMd: data.recording?.aiSummaryMd ?? '',
           },
         }))
-      } else {
+      } else if (expandedIdRef.current === recId) {
         toast.error('读取逐字稿失败，请稍后重试')
         setExpandedId(null)
       }
     } catch {
-      toast.error('网络异常，读取逐字稿失败')
-      setExpandedId(null)
+      if (controller.signal.aborted) return
+      if (expandedIdRef.current === recId) {
+        toast.error('网络异常，读取逐字稿失败')
+        setExpandedId(null)
+      }
     } finally {
       setLoadingDetailId((cur) => (cur === recId ? null : cur))
     }
@@ -306,6 +331,7 @@ export function RecordingsWorkspace({
                   {interviewOptions.length > 0 && (
                     <select
                       aria-label="关联到面试轮次"
+                      disabled={assigningId === rec.id}
                       value={rec.interviewId ?? ''}
                       onChange={(e) => handleAssignInterview(rec, e.target.value)}
                       className="max-w-60 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)]"

@@ -59,6 +59,34 @@ export function toErrorResponse(error: unknown): Response {
     )
   }
 
+  const pgCode =
+    (typeof (error as { code?: unknown })?.code === 'string'
+      ? (error as { code: string }).code
+      : undefined) ??
+    (typeof (error as { cause?: { code?: unknown } })?.cause?.code === 'string'
+      ? (error as { cause: { code: string } }).cause.code
+      : undefined)
+
+  if (pgCode === '22021' || pgCode === '22003') {
+    return Response.json(
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message:
+            pgCode === '22021'
+              ? 'Input contains invalid character encoding'
+              : 'Numeric value is out of supported 32-bit range',
+        },
+      },
+      {
+        status: 400,
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      },
+    )
+  }
+
   console.error('[DayDock] Unhandled error', error)
   return Response.json(
     {

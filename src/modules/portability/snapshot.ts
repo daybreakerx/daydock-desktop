@@ -1145,26 +1145,39 @@ export async function createSystemSnapshotStream(
     assets: manifestAssets,
   }
 
+  let closed = false
   const passThrough = new PassThrough()
   const archive = archiver('zip', { zlib: { level: 6 } })
   archive.on('error', (err) => {
-    passThrough.destroy(err)
+    if (!closed) {
+      passThrough.destroy(err)
+    }
   })
   archive.pipe(passThrough)
-
   const webStream = new ReadableStream<Uint8Array>({
     start(controller) {
       passThrough.on('data', (chunk: Buffer) => {
-        controller.enqueue(new Uint8Array(chunk))
+        if (!closed) {
+          controller.enqueue(new Uint8Array(chunk))
+        }
       })
       passThrough.on('end', () => {
-        controller.close()
+        if (!closed) {
+          closed = true
+          controller.close()
+        }
       })
       passThrough.on('error', (err) => {
-        controller.error(err)
+        if (!closed) {
+          closed = true
+          controller.error(err)
+        }
       })
     },
     cancel() {
+      closed = true
+      passThrough.removeAllListeners()
+      passThrough.on('error', () => {})
       archive.abort()
       passThrough.destroy()
     },
@@ -1173,15 +1186,22 @@ export async function createSystemSnapshotStream(
   // Pump entries sequentially so at most ONE blob is in memory at any instant
   void (async () => {
     try {
+      if (closed) return
       archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' })
       archive.append(JSON.stringify(snapshotData), { name: 'data.json' })
       for (const item of assetsToStream) {
+        if (closed) return
         const buf = await storage.getBuffer(item.storageKey)
+        if (closed) return
         archive.append(buf, { name: item.archivePath, store: true })
       }
-      await archive.finalize()
+      if (!closed) {
+        await archive.finalize()
+      }
     } catch (err) {
-      passThrough.destroy(err as Error)
+      if (!closed) {
+        passThrough.destroy(err as Error)
+      }
     }
   })()
 

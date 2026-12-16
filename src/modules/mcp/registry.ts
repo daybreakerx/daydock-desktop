@@ -113,7 +113,7 @@ const upsertAiContextNoteInput = z.strictObject({
 const listCompaniesInput = z.strictObject({
   q: z.string().max(120).optional(),
   includeArchived: z.boolean().optional(),
-  cursor: z.string().datetime().optional(),
+  cursor: z.string().trim().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(50).optional(),
 })
 
@@ -135,7 +135,7 @@ const listApplicationsInput = z.strictObject({
   status: z.enum(APPLICATION_STATUSES).optional(),
   q: z.string().max(120).optional(),
   includeArchived: z.boolean().optional(),
-  cursor: z.string().datetime().optional(),
+  cursor: z.string().trim().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(50).optional(),
 })
 
@@ -150,7 +150,7 @@ const createApplicationInput = z.strictObject({
   status: z.enum(APPLICATION_STATUSES).optional(),
   channel: z.string().max(80).optional(),
   salaryRange: z.string().max(80).optional(),
-  appliedAt: z.string().datetime().optional(),
+  appliedAt: z.string().datetime({ offset: true }).optional(),
   jdRawMd: z.string().max(120_000).optional(),
   notesMd: z.string().max(100_000).optional(),
   idempotencyKey: z.string().min(1).max(120).optional(),
@@ -164,14 +164,14 @@ const updateApplicationInput = z.strictObject({
   statusNote: z.string().max(500).optional(),
   channel: z.string().max(80).nullable().optional(),
   salaryRange: z.string().max(80).nullable().optional(),
-  appliedAt: z.string().datetime().nullable().optional(),
+  appliedAt: z.string().datetime({ offset: true }).nullable().optional(),
   jdRawMd: z.string().max(120_000).optional(),
   notesMd: z.string().max(100_000).optional(),
 })
 
 const addCommunicationLogInput = z.strictObject({
   applicationId: z.string().uuid(),
-  occurredAt: z.string().datetime().optional(),
+  occurredAt: z.string().datetime({ offset: true }).optional(),
   channel: z.string().max(60).optional(),
   contactRole: z.string().max(80).optional(),
   contactName: z.string().max(80).optional(),
@@ -184,7 +184,7 @@ const updateCommunicationLogInput = z.strictObject({
   applicationId: z.string().uuid(),
   communicationId: z.string().uuid(),
   expectedVersion: z.number().int().positive(),
-  occurredAt: z.string().datetime().optional(),
+  occurredAt: z.string().datetime({ offset: true }).optional(),
   channel: z.string().max(60).optional(),
   contactRole: z.string().max(80).nullable().optional(),
   contactName: z.string().max(80).nullable().optional(),
@@ -197,7 +197,7 @@ const upsertAssessmentInput = z.strictObject({
   assessmentId: z.string().uuid().optional(),
   kind: z.string().max(60).optional(),
   platform: z.string().max(80).nullable().optional(),
-  takenAt: z.string().datetime().nullable().optional(),
+  takenAt: z.string().datetime({ offset: true }).nullable().optional(),
   promptMd: z.string().max(100_000).optional(),
   submissionMd: z.string().max(100_000).optional(),
   repoUrl: z.string().url().max(500).nullable().optional(),
@@ -217,7 +217,7 @@ const createInterviewRoundInput = z.strictObject({
   applicationId: z.string().uuid(),
   roundNumber: z.number().int().min(1).optional(),
   roundName: z.string().min(1).max(120),
-  scheduledAt: z.string().datetime().optional(),
+  scheduledAt: z.string().datetime({ offset: true }).optional(),
   format: z.string().max(60).optional(),
   interviewerInfo: z.string().max(240).optional(),
   notesMd: z.string().max(100_000).optional(),
@@ -232,7 +232,7 @@ const updateInterviewRoundInput = z.strictObject({
   interviewId: z.string().uuid(),
   expectedVersion: z.number().int().positive(),
   roundName: z.string().min(1).max(120).optional(),
-  scheduledAt: z.string().datetime().nullable().optional(),
+  scheduledAt: z.string().datetime({ offset: true }).nullable().optional(),
   format: z.string().max(60).nullable().optional(),
   interviewerInfo: z.string().max(240).nullable().optional(),
   notesMd: z.string().max(100_000).optional(),
@@ -246,7 +246,7 @@ const listRecordingsInput = z.strictObject({
   interviewId: z.string().uuid().optional(),
   unassignedOnly: z.boolean().optional(),
   q: z.string().max(120).optional(),
-  cursor: z.string().datetime().optional(),
+  cursor: z.string().trim().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(50).optional(),
 })
 
@@ -352,7 +352,7 @@ const upsertQuestionInput = z.strictObject({
   occurrenceCompanyId: z.string().uuid().nullable().optional(),
   occurrenceInterviewId: z.string().uuid().nullable().optional(),
   occurrenceAssessmentId: z.string().uuid().nullable().optional(),
-  occurredAt: z.string().datetime().nullable().optional(),
+  occurredAt: z.string().datetime({ offset: true }).nullable().optional(),
   expectedVersion: z.number().int().positive().optional(),
   idempotencyKey: z.string().min(1).max(120).optional(),
 })
