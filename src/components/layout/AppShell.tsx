@@ -62,7 +62,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
     <ToastProvider>
       <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         {/* Desktop Sticky Sidebar */}
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:sticky lg:top-0 lg:flex lg:h-screen">
+        <aside className="hidden w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen">
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
             <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
               <BrandMark size={28} />
@@ -82,9 +82,9 @@ export function AppShell({ children, displayName }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
                     active
-                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -115,7 +115,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
               role="dialog"
               aria-modal="true"
               aria-label="导航菜单"
-              className="relative z-10 flex w-64 flex-col bg-[var(--bg-surface)] shadow-xl"
+              className="relative z-10 flex w-64 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] shadow-xl backdrop-blur-xl"
             >
               <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
                 <span className="flex items-center gap-2 text-sm font-semibold">
@@ -141,9 +141,9 @@ export function AppShell({ children, displayName }: AppShellProps) {
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
                         active
-                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -159,7 +159,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
 
         {/* Main Content */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 backdrop-blur-md lg:px-8">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 backdrop-blur-xl lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -173,7 +173,7 @@ export function AppShell({ children, displayName }: AppShellProps) {
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="打开全局搜索与快速导航"
-                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+                className="flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3.5 py-1.5 text-xs text-[var(--text-muted)] shadow-xs transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-secondary)]"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">搜索公司、岗位、备考资料或题库…</span>
