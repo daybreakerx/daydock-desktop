@@ -2,40 +2,28 @@
 node_modules/
 .pnpm-store/
 
-# Next.js build outputs
+# Next.js & Electron build outputs
 .next/
 out/
-*.tsbuildinfo
-next-env.d.ts
-
-# Electron build & packaging outputs
+build/
 dist-electron/
 release/
+*.tsbuildinfo
 
-# Environment & local secrets (never commit real deployment info)
+# Local data & private files
+data/
+.local/
 .env
 .env.*
 !.env.example
 
-# Private local workspace notes, deploy scripts, and CLI state
-.local/
-.vercel/
-.cloudflare/
-
-# Local runtime data (PGlite DB, local file assets, locks, bridge)
-data/
-.daydock-data/
-*.daydock.zip
-
-# Test & coverage outputs
-coverage/
+# Tests & logs
 playwright-report/
 test-results/
-blob-report/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
-# OS & editor artifacts
+# OS
 .DS_Store
 Thumbs.db
-*.log
-npm-debug.log*
-pnpm-debug.log*
