@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const HOOKS_DIR = path.join(PROJECT_ROOT, '.githooks')
-const HOOK_FILES = ['pre-commit', 'pre-push', 'post-commit']
+const HOOK_FILES = ['pre-commit', 'pre-push']
 
 function isGitWorktree() {
   return fs.existsSync(path.join(PROJECT_ROOT, '.git'))

@@ -45,8 +45,7 @@ scripts/
 └── verify-runtime-bridge.ts # PGlite 锁与桥接验证
 .githooks/
 ├── pre-commit               # 提交前扫描 staged 改动与禁止入库路径
-├── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
-└── post-commit              # 提交后可选触发父工作区出站 git bundle 刷新（独立克隆时静默跳过）
+└── pre-push                 # 推送前扫描整段待推送提交、文件路径与提交元数据
 .github/workflows/
 ├── ci.yml                   # main/PR 代码质量门禁（纯文档改动跳过重构建，不打 Release）
 ├── privacy-guard.yml        # main/PR 全量零依赖隐私与密钥门禁（含纯文档改动）
@@ -154,7 +153,7 @@ pnpm desktop:icons    # 重新生成 PNG / ICO 图标
 pnpm typecheck        # TypeScript 严格类型检查（electron/**/*.ts 已纳入）
 pnpm lint             # ESLint 检查
 pnpm privacy:check    # 全量扫描受 Git 跟踪文件的密钥与隐私泄露
-pnpm hooks:install    # 手动启用 .githooks/（pre-commit、pre-push 与 post-commit）
+pnpm hooks:install    # 手动启用 .githooks/（pre-commit 与 pre-push）
 pnpm test             # Vitest 集成测试
 pnpm test:e2e         # Playwright E2E 与 WCAG 2.2 AA 检查
 pnpm verify:bridge    # PGlite 所有权锁与 stdio MCP 并发桥接验证
